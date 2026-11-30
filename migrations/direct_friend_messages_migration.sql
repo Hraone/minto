@@ -39,14 +39,14 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $function$
     select exists (
         select 1
         from public.friends f
         where f.user_a = least(p_user_one, p_user_two)
           and f.user_b = greatest(p_user_one, p_user_two)
     );
-$;
+$function$;
 revoke all on function public.are_minto_friends(uuid, uuid) from public;
 grant execute on function public.are_minto_friends(uuid, uuid) to authenticated;
 
