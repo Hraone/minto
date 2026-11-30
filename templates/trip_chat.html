@@ -69,6 +69,8 @@
   const input = document.getElementById('chat-input');
   const send = document.getElementById('chat-send');
   const seen = new Set();
+  const resolvedSenderIds = new Set();
+  let pendingSenderResolve = false;
   let latestMessage = null;
   // If the chat starts empty, poll from page-open time rather than repeatedly
   // fetching the latest 25 messages.
@@ -144,8 +146,9 @@
   }
 
   async function resolveSenderNames(messages) {
-    const ids = [...new Set(messages.map(message => String(message.sender_user_id || '')).filter(Boolean))];
-    if (!ids.length) return;
+    const ids = [...new Set(messages.map(message => String(message.sender_user_id || '')).filter(id => id && !resolvedSenderIds.has(id)))];
+    if (!ids.length || pendingSenderResolve) return;
+    pendingSenderResolve = true;
     try {
       const url = new URL(apiUrl, window.location.origin);
       url.searchParams.set('sender_names', '1');
@@ -157,12 +160,15 @@
       });
       if (!response.ok) return;
       const data = await response.json();
+      ids.forEach(id => resolvedSenderIds.add(id));
       history.querySelectorAll('.chat-sender[data-user-id]').forEach(sender => {
         const name = data.names && data.names[sender.dataset.userId];
         if (name) sender.textContent = name;
       });
     } catch (_) {
       // Message content remains usable if display-name lookup is temporarily unavailable.
+    } finally {
+      pendingSenderResolve = false;
     }
   }
 
@@ -315,7 +321,16 @@
     // Realtime is primary; use a restrained recovery poll for missed events.
     pollTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') loadMessages(false, true);
-    }, realtimeConnected ? 60000 : 20000);
+    }, realtimeConnected ? 90000 : 30000);
+  }
+
+  let realtimeRefreshTimer = null;
+  function scheduleRealtimeRefresh() {
+    if (realtimeRefreshTimer) window.clearTimeout(realtimeRefreshTimer);
+    realtimeRefreshTimer = window.setTimeout(() => {
+      realtimeRefreshTimer = null;
+      if (document.visibilityState === 'visible') loadMessages(false, true);
+    }, 180);
   }
 
   function loadSupabaseSdk() {
@@ -351,7 +366,7 @@
           event:'INSERT', schema:'public', table:'trip_chat_messages',
           filter:'trip_id=eq.' + {{ trip.id|tojson }}
         }, () => {
-          if (document.visibilityState === 'visible') loadMessages(false, true);
+          if (document.visibilityState === 'visible') scheduleRealtimeRefresh();
         })
         .subscribe((state) => {
           realtimeConnected = state === 'SUBSCRIBED';
@@ -375,6 +390,10 @@
     if (realtimeClient && realtimeChannel) {
       realtimeClient.removeChannel(realtimeChannel);
       realtimeChannel = null;
+    }
+    if (realtimeRefreshTimer) {
+      window.clearTimeout(realtimeRefreshTimer);
+      realtimeRefreshTimer = null;
     }
   });
 })();
