@@ -2344,7 +2344,7 @@
 
 {% if session.get('user_id') %}
 <style>
-.chat-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--negative);color:#fff;font-size:10px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;margin-left:3px}
+.chat-unread-badge{display:inline-block;width:8px;height:8px;min-width:8px;padding:0;border-radius:50%;background:var(--negative);margin-left:5px;vertical-align:middle}
 .chat-unread-badge[hidden]{display:none}
 </style>
 <script>
@@ -2363,9 +2363,9 @@
       const data = await response.json();
       const count = Math.max(0, Number(data.total || 0));
       badges.forEach(badge => {
-        badge.textContent = count > 99 ? '99+' : String(count);
         badge.hidden = count === 0;
-        badge.setAttribute('aria-label', count + ' unread chat message' + (count === 1 ? '' : 's'));
+        badge.setAttribute('aria-label', count ? 'Unread messages' : 'No unread messages');
+        badge.setAttribute('title', count ? 'Unread messages' : 'No unread messages');
       });
     } catch (_) {
       // Unread badges are a convenience; never interrupt the current page.
