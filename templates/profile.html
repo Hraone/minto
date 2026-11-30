@@ -1939,7 +1939,11 @@
                 const registration = await navigator.serviceWorker.ready;
                 if (registration.pushManager) {
                   const subscription = await registration.pushManager.getSubscription();
-                  if (subscription) await subscription.unsubscribe();
+                  const chatToggle = document.getElementById('trip-chat-notification-toggle');
+                  // The same browser subscription may still be needed for Trip Chat.
+                  if (subscription && !(chatToggle && chatToggle.checked)) {
+                    await subscription.unsubscribe();
+                  }
                 }
               }
             } catch (_) {
