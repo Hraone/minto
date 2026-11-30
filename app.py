@@ -6023,9 +6023,22 @@ def _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body):
                 )
 
 
+# Push delivery must never hold the sender's HTTP response open. Web Push can
+# involve several external network requests and is deliberately best-effort.
+_trip_chat_push_executor = ThreadPoolExecutor(max_workers=2)
+
+
+def _send_trip_chat_push_background(trip_id, sender_user_id, trip, sender_name, body):
+    try:
+        _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body)
+    except Exception:
+        app.logger.exception("Background trip chat push failed for trip %s", trip_id)
+
+
 @app.route("/api/trips/<int:trip_id>/chat", methods=["GET", "POST"])
 @login_required
 def trip_chat_api(trip_id):
+    request_started = time.perf_counter()
     client = get_user_client()
     user_id = session["user_id"]
     trip = get_trip_or_none(client, user_id, trip_id)
@@ -6066,6 +6079,7 @@ def trip_chat_api(trip_id):
         if len(body) > 4000:
             return jsonify({"error": "Messages must be 4,000 characters or fewer."}), 400
         try:
+            insert_started = time.perf_counter()
             saved = (
                 client.table("trip_chat_messages")
                 .insert({"trip_id": trip_id, "sender_user_id": user_id, "body": body})
@@ -6073,16 +6087,29 @@ def trip_chat_api(trip_id):
                 .data
                 or []
             )
+            insert_ms = (time.perf_counter() - insert_started) * 1000
             if not saved:
                 return jsonify({"error": "The message could not be confirmed as saved. Please retry."}), 503
             message = saved[0]
-            sender_profile = (client.table("profiles").select("display_name, username").eq("id", user_id).limit(1).execute().data or [{}])[0]
-            sender_name = (sender_profile.get("display_name") or "").strip() or (sender_profile.get("username") or "").strip() or (session.get("display_name") or "").strip() or (session.get("email") or "").split("@")[0] or "Member"
+            # The signed-in user's display identity is already in the session.
+            # Avoid a second Supabase round trip just to decorate the response.
+            sender_name = (
+                (session.get("display_name") or "").strip()
+                or (session.get("email") or "").split("@")[0]
+                or "Member"
+            )
             message["sender_name"] = sender_name
-            try:
-                _send_trip_chat_push(trip_id, user_id, trip, sender_name, body)
-            except Exception:
-                app.logger.exception("Trip chat push delivery failed for trip %s", trip_id)
+            _trip_chat_push_executor.submit(
+                _send_trip_chat_push_background,
+                trip_id, user_id, trip, sender_name, body
+            )
+            app.logger.info(
+                "Trip chat send timings: trip_id=%s access_ms=%.1f insert_ms=%.1f total_ms=%.1f",
+                trip_id,
+                max(0, (insert_started - request_started) * 1000),
+                insert_ms,
+                (time.perf_counter() - request_started) * 1000,
+            )
             return jsonify({"message": message}), 201
         except Exception as exc:
             app.logger.exception("Could not persist trip chat message")
