@@ -153,7 +153,6 @@
       const url = new URL(apiUrl, window.location.origin);
       url.searchParams.set('sender_names', '1');
       url.searchParams.set('user_ids', ids.join(','));
-      if (!older && !background) url.searchParams.set('limit', '5');
       const response = await fetch(url, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -189,6 +188,8 @@
         const cursor = latestMessage || emptyChatCursor;
         url.searchParams.set('after', cursor.created_at);
         url.searchParams.set('after_id', String(cursor.id));
+      } else {
+        url.searchParams.set('limit', '5');
       }
       const response = await fetch(url, {
         credentials: 'same-origin',
