@@ -551,23 +551,6 @@ document.addEventListener("DOMContentLoaded",toggleSplitBlocks);
   if (!badge) return;
   const apiUrl = {{ url_for('trip_chat_api', trip_id=trip.id)|tojson }};
   const unreadUrl = apiUrl + '?unread_only=1';
-  async function refreshUnreadCount() {
-    try {
-      const response = await fetch(unreadUrl, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: {'Accept': 'application/json'}
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      const count = Math.max(0, Number(data.unread_count || 0));
-      badge.textContent = count > 99 ? '99+' : String(count);
-      badge.hidden = count === 0;
-      badge.setAttribute('aria-label', count + ' unread chat message' + (count === 1 ? '' : 's'));
-    } catch (_) {
-      // Keep the trip page usable if chat unread status is temporarily unavailable.
-    }
-  }
   let unreadPollTimer = null;
   let busy = false;
   async function refreshUnreadCount() {
