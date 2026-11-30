@@ -5856,6 +5856,113 @@ def chat_hub():
     )
 
 
+def _get_direct_chat_friend(username, current_user_id):
+    """Resolve a username to a UUID only on the server and verify accepted friendship."""
+    normalized = (username or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
+        return None
+    admin = _admin_client()
+    profiles = (
+        admin.table("profiles").select("id,username,display_name,profile_emoji")
+        .eq("username", normalized).limit(1).execute().data or []
+    )
+    if not profiles:
+        return None
+    friend = profiles[0]
+    friend_id = str(friend["id"])
+    if friend_id == str(current_user_id):
+        return None
+    user_a, user_b = sorted((str(current_user_id), friend_id))
+    friendship = (
+        admin.table("friends").select("user_a")
+        .eq("user_a", user_a).eq("user_b", user_b).limit(1).execute().data or []
+    )
+    return friend if friendship else None
+
+
+@app.route("/chats/friends/<username>")
+@login_required
+def direct_friend_chat(username):
+    friend = _get_direct_chat_friend(username, session["user_id"])
+    if not friend:
+        abort(404)
+    avatar = friend.get("profile_emoji")
+    if avatar in LEGACY_PROFILE_EMOJI_MAP:
+        avatar = LEGACY_PROFILE_EMOJI_MAP[avatar]
+    avatar = avatar if avatar in PROFILE_AVATARS else "avatar-01"
+    return render_template(
+        "direct_friend_chat.html",
+        friend_name=(friend.get("display_name") or friend.get("username") or "Friend"),
+        friend_username=friend.get("username"),
+        friend_avatar=avatar,
+        profile_avatars=PROFILE_AVATARS,
+    )
+
+
+@app.route("/api/chats/friends/<username>/messages", methods=["GET", "POST"])
+@login_required
+def direct_friend_chat_api(username):
+    user_id = str(session["user_id"])
+    friend = _get_direct_chat_friend(username, user_id)
+    if not friend:
+        return jsonify({"error": "This person is not an accepted Minto friend."}), 404
+    friend_id = str(friend["id"])
+    client = get_user_client()
+
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or {}
+        if payload.get("action") == "mark_read":
+            try:
+                client.table("direct_messages").update({"read_at": datetime.now(timezone.utc).isoformat()}) \
+                    .eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
+                return jsonify({"ok": True})
+            except Exception:
+                app.logger.exception("Could not mark direct messages read")
+                return jsonify({"error": "Read status could not be updated."}), 503
+        body = payload.get("body")
+        if not isinstance(body, str):
+            return jsonify({"error": "Enter a message."}), 400
+        body = body.strip()
+        if not body:
+            return jsonify({"error": "Enter a message before sending."}), 400
+        if len(body) > 4000:
+            return jsonify({"error": "Messages must be 4,000 characters or fewer."}), 400
+        try:
+            saved = client.table("direct_messages").insert({
+                "sender_user_id": user_id,
+                "recipient_user_id": friend_id,
+                "body": body,
+            }).execute().data or []
+            if not saved:
+                return jsonify({"error": "The message could not be confirmed as saved."}), 503
+            row = saved[0]
+            row["sender_name"] = (session.get("display_name") or "").strip() or "You"
+            return jsonify({"message": row}), 201
+        except Exception:
+            app.logger.exception("Could not persist direct friend message")
+            return jsonify({"error": "Message could not be saved. Check the direct-messaging migration and try again."}), 503
+
+    try:
+        rows = (
+            client.table("direct_messages").select(
+                "id,sender_user_id,recipient_user_id,body,created_at,read_at"
+            )
+            .or_(f"and(sender_user_id.eq.{user_id},recipient_user_id.eq.{friend_id}),and(sender_user_id.eq.{friend_id},recipient_user_id.eq.{user_id})")
+            .order("created_at", desc=True).order("id", desc=True).limit(50).execute().data or []
+        )
+        rows.reverse()
+        names = {
+            user_id: (session.get("display_name") or "").strip() or "You",
+            friend_id: friend.get("display_name") or friend.get("username") or "Friend",
+        }
+        for row in rows:
+            row["sender_name"] = names.get(str(row.get("sender_user_id")), "Friend")
+        return jsonify({"messages": rows})
+    except Exception:
+        app.logger.exception("Could not load direct friend messages")
+        return jsonify({"error": "Messages could not be loaded. Apply the direct-messaging migration and retry."}), 503
+
+
 @app.route("/api/trip-chat/unread-counts")
 @login_required
 def trip_chat_unread_counts():
