@@ -5802,21 +5802,69 @@ def _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body):
     recipients.discard(str(sender_user_id))
     if not recipients:
         return
-    profiles = admin.table("profiles").select("id,trip_chat_notifications_enabled").in_("id", list(recipients)).execute().data or []
-    enabled_ids = {str(row["id"]) for row in profiles if row.get("trip_chat_notifications_enabled") is not False}
-    if not enabled_ids:
+    profiles = admin.table("profiles").select(
+        "id,trip_chat_notifications_enabled,daily_expense_notifications_enabled"
+    ).in_("id", list(recipients)).execute().data or []
+    chat_enabled_ids = {
+        str(row["id"]) for row in profiles
+        if row.get("trip_chat_notifications_enabled") is not False
+    }
+    all_push_enabled_ids = {
+        str(row["id"]) for row in profiles
+        if row.get("daily_expense_notifications_enabled") is True
+    }
+
+    # Existing browser opt-ins are stored in two feature-era tables. Merge
+    # both sources and deduplicate by endpoint so a device registered for both
+    # daily/admin alerts and chat receives exactly one chat push.
+    subscriptions_by_endpoint = {}
+    if chat_enabled_ids:
+        for row in admin.table("trip_chat_push_subscriptions").select(
+            "id,user_id,endpoint,p256dh,auth"
+        ).in_("user_id", list(chat_enabled_ids)).execute().data or []:
+            subscriptions_by_endpoint[row["endpoint"]] = {
+                **row, "_source_table": "trip_chat_push_subscriptions"
+            }
+    if all_push_enabled_ids:
+        for row in admin.table("daily_expense_push_subscriptions").select(
+            "id,user_id,endpoint,p256dh,auth"
+        ).in_("user_id", list(all_push_enabled_ids)).execute().data or []:
+            subscriptions_by_endpoint[row["endpoint"]] = {
+                **row, "_source_table": "daily_expense_push_subscriptions"
+            }
+
+    subscriptions = list(subscriptions_by_endpoint.values())
+    if not subscriptions:
         return
-    subscriptions = admin.table("trip_chat_push_subscriptions").select("id,user_id,endpoint,p256dh,auth").in_("user_id", list(enabled_ids)).execute().data or []
-    payload = json.dumps({"title": f"{sender_name} · {trip.get('name') or 'Trip chat'}", "body": body[:180], "url": url_for("trip_chat", trip_id=trip_id), "tag": f"trip-chat-{trip_id}"})
+    payload = json.dumps({
+        "title": f"{sender_name} · {trip.get('name') or 'Trip chat'}",
+        "body": body[:180],
+        "url": url_for("trip_chat", trip_id=trip_id),
+        "tag": f"trip-chat-{trip_id}",
+    })
     for subscription in subscriptions:
         try:
-            webpush(subscription_info={"endpoint": subscription["endpoint"], "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]}}, data=payload, vapid_private_key=VAPID_PRIVATE_KEY, vapid_claims=dict(VAPID_CLAIMS), ttl=86400)
+            webpush(
+                subscription_info={
+                    "endpoint": subscription["endpoint"],
+                    "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]},
+                },
+                data=payload,
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=dict(VAPID_CLAIMS),
+                ttl=86400,
+            )
         except WebPushException as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status in (404, 410):
-                admin.table("trip_chat_push_subscriptions").delete().eq("id", subscription["id"]).execute()
+                admin.table(subscription["_source_table"]).delete().eq(
+                    "id", subscription["id"]
+                ).execute()
             else:
-                app.logger.warning("Trip chat push failed for recipient %s status %s", subscription["user_id"], status or "unknown")
+                app.logger.warning(
+                    "Trip chat push failed for recipient %s status %s",
+                    subscription["user_id"], status or "unknown"
+                )
 
 
 @app.route("/api/trips/<int:trip_id>/chat", methods=["GET", "POST"])
