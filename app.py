@@ -5894,6 +5894,7 @@ def _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body):
     all_push_enabled_ids = {
         str(row["id"]) for row in profiles
         if row.get("daily_expense_notifications_enabled") is True
+        and row.get("trip_chat_notifications_enabled") is not False
     }
 
     # Existing browser opt-ins are stored in two feature-era tables. Merge
