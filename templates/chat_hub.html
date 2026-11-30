@@ -13,12 +13,20 @@
 .chat-row-title{font-size:14px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-row-meta{font-size:12px;color:var(--muted);margin-top:4px}
 .chat-empty-state{padding:28px 20px;text-align:center;border:1px dashed var(--border-strong);border-radius:14px;color:var(--muted);background:var(--surface-translucent)}
+.chat-hub .chat-section{margin-top:22px}
+.chat-section-title{margin:0 0 10px;font-size:15px;font-weight:750}
 .chat-hub .chat-unread-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--negative);color:#fff;font-size:11px;font-weight:800}
 @media(max-width:600px){.chat-hub{width:calc(100% - 22px);margin:8px auto 24px}.chat-hub h1{font-size:22px}.chat-row{padding:12px}}
 </style>
 <section class="chat-hub">
   <h1>Chats</h1>
-  <p class="chat-hub-intro">Conversations from trips you own or are a member of.</p>
+  <p class="chat-hub-intro">Your direct messages and trip conversations, together in one place.</p>
+  <section class="chat-section">
+    <h2 class="chat-section-title">Direct messages</h2>
+    <div class="chat-empty-state">Friend messaging is coming in the next part of Chat. You will be able to start a private conversation with any accepted friend.</div>
+  </section>
+  <section class="chat-section">
+    <h2 class="chat-section-title">Trip conversations</h2>
   {% if conversations %}
   <div class="chat-list">
     {% for item in conversations %}
@@ -34,6 +42,9 @@
   </div>
   {% else %}
   <div class="chat-empty-state">No trip conversations yet. Create a trip or join one to start chatting.</div>
+  {% else %}
+  <div class="chat-empty-state">No trip conversations yet. Create a trip or join one to start chatting.</div>
   {% endif %}
+  </section>
 </section>
 {% endblock %}
