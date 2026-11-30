@@ -379,6 +379,13 @@ def save_mode(client, user_id, mode):
 
 @app.before_request
 def keep_trip_mode_trip_only():
+    # Background JSON endpoints must keep their JSON contract in Trip mode.
+    # Redirecting /api/notifications to trip_home caused a 302 -> /trips chain
+    # every time the notification inbox polled, making the Trips page appear
+    # to continuously ping itself.
+    if request.path == "/api/notifications":
+        return None
+
     if (
         session.get("user_id")
         and session.get("mode") == "trip"
@@ -4714,8 +4721,11 @@ def trips():
                 str(profile["id"]) for profile in owner_profiles if profile.get("id")
             }
             if missing_profiles:
-                app.logger.warning(
-                    "Trip owner profiles unavailable for %d owner(s); usernames may be hidden by profile visibility or missing",
+                # Profile visibility is optional for shared trips. Keep the
+                # fallback silent at warning level so every Trips page load
+                # does not flood Railway logs with the same expected RLS result.
+                app.logger.debug(
+                    "Trip owner profile details unavailable for %d owner(s)",
                     len(missing_profiles),
                 )
         except Exception:
@@ -4725,17 +4735,34 @@ def trips():
         trip["owner_username"] = owner_usernames.get(owner_id)
         trip["owner_display_name"] = owner_display_names.get(owner_id)
 
+    trip_ids = [trip["id"] for trip in trip_rows]
     stage_started = time.perf_counter()
-    expense_rows = (
-        client.table("trip_expenses")
-        .select("trip_id, amount")
-        .execute()
-        .data
-    )
+    if trip_ids:
+        expense_rows = (
+            client.table("trip_expenses")
+            .select("trip_id, amount")
+            .in_("trip_id", trip_ids)
+            .execute()
+            .data
+            or []
+        )
+    else:
+        expense_rows = []
     log_trips_stage("trip_expenses_query", stage_started)
 
     stage_started = time.perf_counter()
-    member_rows = client.table("trip_members").select("trip_id").eq("active", True).execute().data
+    if trip_ids:
+        member_rows = (
+            client.table("trip_members")
+            .select("trip_id")
+            .in_("trip_id", trip_ids)
+            .eq("active", True)
+            .execute()
+            .data
+            or []
+        )
+    else:
+        member_rows = []
     log_trips_stage("trip_members_query", stage_started)
     totals = defaultdict(int)
     for e in expense_rows:
@@ -4752,7 +4779,10 @@ def trips():
         t["budget_remaining"] = max(budget - t["total"], 0) if budget > 0 else None
         t["budget_pct"] = min(round((t["total"] / budget) * 100, 1), 100) if budget > 0 else None
         t["status_label"] = trip_status_label(t.get("status"))
-        t["is_owner"] = is_trip_owner(client, t["id"])
+        # get_accessible_trip_rows returns rows owned by this user or joined
+        # through an active membership. The trip owner is trips.user_id, so
+        # this avoids one is_trip_owner RPC round-trip for every listed trip.
+        t["is_owner"] = str(t.get("user_id")) == str(user_id)
     log_trips_stage("trip_list_calculations_and_owner_checks", stage_started)
 
     stage_started = time.perf_counter()
