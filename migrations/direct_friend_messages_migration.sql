@@ -30,16 +30,23 @@ grant usage, select on sequence public.direct_messages_id_seq to authenticated;
 revoke update on public.direct_messages from authenticated;
 grant update (read_at) on public.direct_messages to authenticated;
 
+create or replace function public.are_minto_friends(p_user_one uuid, p_user_two uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $
+    select exists (
+        select 1 from public.friends f
+         where f.user_a = least(p_user_one, p_user_two)
+           and f.user_b = greatest(p_user_one, p_user_two)
+    );
+$;
+revoke all on function public.are_minto_friends(uuid, uuid) from public;
+grant execute on function public.are_minto_friends(uuid, uuid) to authenticated;
+
 drop policy if exists "friends can read direct messages" on public.direct_messages;
 create policy "friends can read direct messages"
     on public.direct_messages for select to authenticated
     using (
         (sender_user_id = auth.uid() or recipient_user_id = auth.uid())
-        and exists (
-            select 1 from public.friends f
-             where f.user_a = least(sender_user_id, recipient_user_id)
-               and f.user_b = greatest(sender_user_id, recipient_user_id)
-        )
+        and public.are_minto_friends(sender_user_id, recipient_user_id)
     );
 
 drop policy if exists "accepted friends can send direct messages" on public.direct_messages;
@@ -48,11 +55,7 @@ create policy "accepted friends can send direct messages"
     with check (
         sender_user_id = auth.uid()
         and sender_user_id <> recipient_user_id
-        and exists (
-            select 1 from public.friends f
-             where f.user_a = least(sender_user_id, recipient_user_id)
-               and f.user_b = greatest(sender_user_id, recipient_user_id)
-        )
+        and public.are_minto_friends(sender_user_id, recipient_user_id)
     );
 
 drop policy if exists "recipients can mark direct messages read" on public.direct_messages;
