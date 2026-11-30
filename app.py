@@ -6016,7 +6016,10 @@ def direct_friend_chat_api(username):
             return jsonify({"error": "Message could not be saved. Check the direct-messaging migration and try again."}), 503
 
     try:
-        limit = 5
+        try:
+            limit = max(5, min(int(request.args.get("limit") or 5), 25))
+        except (TypeError, ValueError):
+            limit = 5
         before = (request.args.get("before") or "").strip()
         before_id = (request.args.get("before_id") or "").strip()
         after = (request.args.get("after") or "").strip()
