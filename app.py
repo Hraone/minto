@@ -2353,7 +2353,7 @@ def send_daily_expense_notifications():
             payload = json.dumps({
                 "title": title,
                 "body": message[:240],
-                "url": "/",
+                "url": "/?minto_open=notifications",
                 "tag": f"daily-expenses-{date_key}",
             })
             for subscription in subscriptions:
