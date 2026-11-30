@@ -2064,6 +2064,7 @@ def profile():
         share_email=bool(profile_data.get("share_email_with_friends")),
         daily_expense_notifications_enabled=bool(profile_data.get("daily_expense_notifications_enabled")),
         trip_chat_notifications_enabled=profile_data.get("trip_chat_notifications_enabled") is not False,
+        browser_push_enabled=bool(profile_data.get("daily_expense_notifications_enabled")) and profile_data.get("trip_chat_notifications_enabled") is not False,
         vapid_public_key=VAPID_PUBLIC_KEY,
     )
     log_profile_stage("template_render", render_started)
@@ -2105,6 +2106,75 @@ def update_trip_chat_notifications():
             app.logger.exception("Could not disable trip chat notifications for user %s", user_id)
             return jsonify(ok=False, error="Could not update Trip Chat notification settings."), 503
     return jsonify(ok=True, enabled=enabled)
+
+
+@app.route("/profile/browser-push", methods=["POST"])
+@login_required
+def update_browser_push_notifications():
+    """Master switch for all Minto browser push alerts on this account/device."""
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("enabled") is True
+    client = get_user_client()
+    user_id = str(session["user_id"])
+
+    if enabled:
+        if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
+            return jsonify(ok=False, error="Push notifications are not configured on the server yet."), 503
+        subscription = payload.get("subscription")
+        keys = (subscription or {}).get("keys") or {}
+        endpoint = (subscription or {}).get("endpoint")
+        p256dh, auth = keys.get("p256dh"), keys.get("auth")
+        if not all(isinstance(value, str) and value for value in (endpoint, p256dh, auth)):
+            return jsonify(ok=False, error="Allow notifications on this device and try again."), 400
+        parsed = urlsplit(endpoint)
+        host = (parsed.hostname or "").lower()
+        allowed = (
+            host == "fcm.googleapis.com"
+            or host == "updates.push.services.mozilla.com"
+            or host.endswith(".push.services.mozilla.com")
+            or host.endswith(".push.apple.com")
+        )
+        if parsed.scheme != "https" or not allowed or parsed.username or parsed.password or parsed.port not in (None, 443):
+            return jsonify(ok=False, error="This browser's push endpoint is not supported."), 400
+        try:
+            timezone_name = str(payload.get("timezone") or "Asia/Kolkata")
+            ZoneInfo(timezone_name)
+            now = datetime.now(timezone.utc).isoformat()
+            client.table("profiles").upsert({
+                "id": user_id,
+                "daily_expense_notifications_enabled": True,
+                "daily_expense_timezone": timezone_name,
+                "trip_chat_notifications_enabled": True,
+            }).execute()
+            subscription_row = {
+                "user_id": user_id, "endpoint": endpoint, "p256dh": p256dh,
+                "auth": auth, "updated_at": now,
+            }
+            client.table("daily_expense_push_subscriptions").upsert(
+                subscription_row, on_conflict="endpoint"
+            ).execute()
+            client.table("trip_chat_push_subscriptions").upsert(
+                subscription_row, on_conflict="endpoint"
+            ).execute()
+        except (TypeError, ValueError):
+            return jsonify(ok=False, error="Choose a valid device time zone."), 400
+        except Exception:
+            app.logger.exception("Could not enable all browser notifications for user %s", user_id)
+            return jsonify(ok=False, error="Could not save browser notification settings. Confirm both push migrations are installed and retry."), 503
+        return jsonify(ok=True, enabled=True)
+
+    try:
+        client.table("profiles").upsert({
+            "id": user_id,
+            "daily_expense_notifications_enabled": False,
+            "trip_chat_notifications_enabled": False,
+        }).execute()
+        client.table("daily_expense_push_subscriptions").delete().eq("user_id", user_id).execute()
+        client.table("trip_chat_push_subscriptions").delete().eq("user_id", user_id).execute()
+    except Exception:
+        app.logger.exception("Could not disable all browser notifications for user %s", user_id)
+        return jsonify(ok=False, error="Could not update browser notification settings."), 503
+    return jsonify(ok=True, enabled=False)
 
 
 @app.route("/profile/daily-expense-notifications", methods=["POST"])
