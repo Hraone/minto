@@ -175,7 +175,7 @@ TRIP_MODE_ENDPOINTS = {
     # the username or friend-request changes can be saved.
     "update_profile_username", "send_friend_request", "respond_friend_request", "remove_minto_friend", "save_friend_sharing_preferences",
     "logout", "login", "signup", "favicon", "health", "static",
-    "service_worker", "web_manifest",
+    "service_worker", "web_manifest", "realtime_token",
 }
 
 
@@ -7040,6 +7040,24 @@ def user_notifications():
     except Exception as exc:
         app.logger.warning("Notification inbox request failed (%s)", type(exc).__name__)
         return jsonify(ok=False, error="Could not load or update notifications. Please try again."), 500
+
+
+@app.route("/api/realtime-token", methods=["GET"])
+@login_required
+def realtime_token():
+    """Return the current user's short-lived Supabase access token for RLS realtime subscriptions.
+
+    The refresh token and service-role key are never exposed. The response is
+    deliberately non-cacheable; clients keep the access token in memory only.
+    """
+    client = get_user_client()
+    access_token = session.get("access_token")
+    if not access_token:
+        return jsonify(ok=False, error="Please sign in again."), 401
+    response = jsonify(ok=True, access_token=access_token, user_id=str(session["user_id"]))
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.route("/api/fixed-reminders", methods=["GET"])
