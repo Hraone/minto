@@ -89,7 +89,6 @@
         history.appendChild(empty);
       }
       if (wasNearBottom || !seen.size) history.scrollTop = history.scrollHeight;
-      await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'mark_read'})});
       status.textContent = '';
     } catch (error) { status.textContent = error.message || 'Could not load messages.'; }
     finally { loading = false; }

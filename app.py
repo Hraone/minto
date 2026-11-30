@@ -418,7 +418,11 @@ def inject_template_globals():
     avatar_elapsed_ms = (time.perf_counter() - avatar_started) * 1000
 
     admin_started = time.perf_counter()
-    is_admin_user = _template_is_admin_user_id(session.get("user_id")) if session.get("user_id") else False
+    is_chat_screen = request.endpoint in {"chat_hub", "direct_friend_chat", "trip_chat"}
+    is_admin_user = (
+        _template_is_admin_user_id(session.get("user_id"))
+        if session.get("user_id") and not is_chat_screen else False
+    )
     admin_elapsed_ms = (time.perf_counter() - admin_started) * 1000
     if session.get("user_id"):
         app.logger.info(
@@ -5835,23 +5839,92 @@ def chat_hub():
     if missing_ids:
         member_trips = admin.table("trips").select("*").in_("id", list(missing_ids)).execute().data or []
         trips_by_id.update({int(row["id"]): row for row in member_trips if row.get("id") is not None})
+    # Load the latest activity for all accessible trip chats in one query.
+    # This avoids an additional message-history lookup for every conversation.
+    accessible_trips = [
+        trip for trip in trips_by_id.values()
+        if _can_access_trip_chat(client, trip, user_id)
+    ]
+    trip_ids = [int(trip["id"]) for trip in accessible_trips]
+    latest_trip_activity = {}
+    trip_reads = {}
+    if trip_ids:
+        try:
+            latest_rows = (
+                client.table("trip_chat_messages")
+                .select("trip_id,created_at,id")
+                .in_("trip_id", trip_ids)
+                .order("created_at", desc=True)
+                .order("id", desc=True)
+                .limit(max(500, len(trip_ids) * 50))
+                .execute().data or []
+            )
+            for row in latest_rows:
+                latest_trip_activity.setdefault(int(row["trip_id"]), row["created_at"])
+            read_rows = (
+                client.table("trip_chat_reads")
+                .select("trip_id,last_read_at")
+                .eq("user_id", user_id)
+                .in_("trip_id", trip_ids)
+                .execute().data or []
+            )
+            trip_reads = {int(row["trip_id"]): row.get("last_read_at") for row in read_rows}
+        except Exception:
+            app.logger.exception("Could not load chat hub activity in bulk")
+
     conversations = []
-    for trip in trips_by_id.values():
-        if not _can_access_trip_chat(client, trip, user_id):
-            continue
+    for trip in accessible_trips:
+        trip_id = int(trip["id"])
         conversations.append({
             "trip": trip,
-            "unread_count": _trip_chat_unread_count(client, trip["id"], user_id),
+            "latest_activity": latest_trip_activity.get(trip_id) or "",
+            "unread_count": _trip_chat_unread_count(client, trip_id, user_id),
+            "archived": str(trip.get("status") or "").strip().casefold() in {"completed", "complete"},
         })
-    conversations.sort(key=lambda item: (
-        0 if item["trip"].get("status") == "active" else 1,
-        (item["trip"].get("name") or "").casefold(),
-    ))
+    active_conversations = sorted(
+        (item for item in conversations if not item["archived"]),
+        key=lambda item: item["latest_activity"], reverse=True,
+    )
+    archived_conversations = sorted(
+        (item for item in conversations if item["archived"]),
+        key=lambda item: item["latest_activity"], reverse=True,
+    )
+
     friend_data = load_friend_center(client)
+    friends = friend_data.get("friends", [])
+    # A single recent-message query supplies latest activity for every DM.
+    # Resolve usernames to UUIDs server-side; never expose UUIDs to the template.
+    try:
+        friend_usernames = [p.get("username") for p in friends if p.get("username")]
+        profile_rows = (
+            admin.table("profiles").select("id,username")
+            .in_("username", friend_usernames).execute().data or []
+        ) if friend_usernames else []
+        username_by_id = {str(row["id"]): row["username"] for row in profile_rows}
+        friend_ids = set(username_by_id)
+        latest_dm = {}
+        if friend_ids:
+            dm_rows = (
+                admin.table("direct_messages")
+                .select("sender_user_id,recipient_user_id,created_at")
+                .or_(f"sender_user_id.eq.{user_id},recipient_user_id.eq.{user_id}")
+                .order("created_at", desc=True).limit(500).execute().data or []
+            )
+            for row in dm_rows:
+                other_id = str(row["recipient_user_id"] if str(row["sender_user_id"]) == str(user_id) else row["sender_user_id"])
+                if other_id in friend_ids:
+                    latest_dm.setdefault(username_by_id[other_id], row["created_at"])
+        for person in friends:
+            person["latest_activity"] = latest_dm.get(person.get("username"), "")
+        friends.sort(key=lambda person: person.get("latest_activity") or "", reverse=True)
+    except Exception:
+        app.logger.exception("Could not sort friends by latest chat activity")
+
     return render_template(
         "chat_hub.html",
-        conversations=conversations,
-        friends=friend_data.get("friends", []),
+        conversations=active_conversations,
+        archived_conversations=archived_conversations,
+        friends=friends,
         profile_avatars=PROFILE_AVATARS,
     )
 
@@ -5957,6 +6030,14 @@ def direct_friend_chat_api(username):
         }
         for row in rows:
             row["sender_name"] = names.get(str(row.get("sender_user_id")), "Friend")
+        # Mark incoming messages read without making a second browser request.
+        # A read-marker failure must not prevent the conversation from opening.
+        try:
+            client.table("direct_messages").update({
+                "read_at": datetime.now(timezone.utc).isoformat()
+            }).eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
+        except Exception:
+            app.logger.exception("Could not mark direct messages read during history load")
         return jsonify({"messages": rows})
     except Exception:
         app.logger.exception("Could not load direct friend messages")
