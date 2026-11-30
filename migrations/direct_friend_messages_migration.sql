@@ -23,6 +23,11 @@ create index if not exists direct_messages_unread_recipient_idx
 
 alter table public.direct_messages enable row level security;
 
+-- Recipients may update only the read marker, never rewrite message content
+-- or change either participant.
+revoke update on public.direct_messages from authenticated;
+grant update (read_at) on public.direct_messages to authenticated;
+
 drop policy if exists "friends can read direct messages" on public.direct_messages;
 create policy "friends can read direct messages"
     on public.direct_messages for select to authenticated
