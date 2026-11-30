@@ -175,7 +175,7 @@ TRIP_MODE_ENDPOINTS = {
     # the username or friend-request changes can be saved.
     "update_profile_username", "send_friend_request", "respond_friend_request", "remove_minto_friend", "save_friend_sharing_preferences",
     "logout", "login", "signup", "favicon", "health", "static",
-    "service_worker", "web_manifest",
+    "service_worker", "web_manifest", "realtime_token",
 }
 
 
@@ -2064,6 +2064,7 @@ def profile():
         share_email=bool(profile_data.get("share_email_with_friends")),
         daily_expense_notifications_enabled=bool(profile_data.get("daily_expense_notifications_enabled")),
         trip_chat_notifications_enabled=profile_data.get("trip_chat_notifications_enabled") is not False,
+        browser_push_enabled=bool(profile_data.get("daily_expense_notifications_enabled")) and profile_data.get("trip_chat_notifications_enabled") is not False,
         vapid_public_key=VAPID_PUBLIC_KEY,
     )
     log_profile_stage("template_render", render_started)
@@ -2105,6 +2106,102 @@ def update_trip_chat_notifications():
             app.logger.exception("Could not disable trip chat notifications for user %s", user_id)
             return jsonify(ok=False, error="Could not update Trip Chat notification settings."), 503
     return jsonify(ok=True, enabled=enabled)
+
+
+@app.route("/profile/browser-push", methods=["POST"])
+@login_required
+def update_browser_push_notifications():
+    """Master switch for all Minto browser push alerts on this account/device."""
+    payload = request.get_json(silent=True) or {}
+    enabled = payload.get("enabled") is True
+    client = get_user_client()
+    user_id = str(session["user_id"])
+
+    if enabled:
+        if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
+            return jsonify(ok=False, error="Push notifications are not configured on the server yet."), 503
+        subscription = payload.get("subscription")
+        keys = (subscription or {}).get("keys") or {}
+        endpoint = (subscription or {}).get("endpoint")
+        p256dh, auth = keys.get("p256dh"), keys.get("auth")
+        if not all(isinstance(value, str) and value for value in (endpoint, p256dh, auth)):
+            return jsonify(ok=False, error="Allow notifications on this device and try again."), 400
+        parsed = urlsplit(endpoint)
+        host = (parsed.hostname or "").lower()
+        allowed = (
+            host == "fcm.googleapis.com"
+            or host == "updates.push.services.mozilla.com"
+            or host.endswith(".push.services.mozilla.com")
+            or host.endswith(".push.apple.com")
+        )
+        if parsed.scheme != "https" or not allowed or parsed.username or parsed.password or parsed.port not in (None, 443):
+            return jsonify(ok=False, error="This browser's push endpoint is not supported."), 400
+        try:
+            timezone_name = str(payload.get("timezone") or "Asia/Kolkata")
+            ZoneInfo(timezone_name)
+            now = datetime.now(timezone.utc).isoformat()
+            client.table("profiles").upsert({
+                "id": user_id,
+                "daily_expense_notifications_enabled": True,
+                "daily_expense_timezone": timezone_name,
+                "trip_chat_notifications_enabled": True,
+            }).execute()
+            subscription_row = {
+                "user_id": user_id, "endpoint": endpoint, "p256dh": p256dh,
+                "auth": auth, "updated_at": now,
+            }
+            client.table("daily_expense_push_subscriptions").upsert(
+                subscription_row, on_conflict="endpoint"
+            ).execute()
+            client.table("trip_chat_push_subscriptions").upsert(
+                subscription_row, on_conflict="endpoint"
+            ).execute()
+        except (TypeError, ValueError, KeyError):
+            return jsonify(ok=False, error="Choose a valid device time zone."), 400
+        except Exception:
+            app.logger.exception("Could not enable all browser notifications for user %s", user_id)
+            # Best-effort rollback keeps a partially completed opt-in from
+            # silently enabling only one notification category.
+            try:
+                client.table("profiles").upsert({
+                    "id": user_id,
+                    "daily_expense_notifications_enabled": False,
+                    "trip_chat_notifications_enabled": False,
+                }).execute()
+                client.table("daily_expense_push_subscriptions").delete().eq("user_id", user_id).execute()
+                client.table("trip_chat_push_subscriptions").delete().eq("user_id", user_id).execute()
+            except Exception:
+                app.logger.exception("Browser notification opt-in rollback failed for user %s", user_id)
+            return jsonify(ok=False, error="Could not save browser notification settings. Confirm both push migrations are installed and retry."), 503
+        return jsonify(ok=True, enabled=True)
+
+    endpoint = ((payload.get("endpoint") or "").strip())
+    if not endpoint:
+        return jsonify(ok=False, error="This browser has no registered push subscription to disable."), 400
+    try:
+        # Remove only this browser's endpoint. Other phones/browsers on the
+        # same account keep their subscriptions and account-level delivery.
+        client.table("daily_expense_push_subscriptions").delete().eq(
+            "user_id", user_id
+        ).eq("endpoint", endpoint).execute()
+        client.table("trip_chat_push_subscriptions").delete().eq(
+            "user_id", user_id
+        ).eq("endpoint", endpoint).execute()
+        daily_remaining = client.table("daily_expense_push_subscriptions").select(
+            "id"
+        ).eq("user_id", user_id).limit(1).execute().data or []
+        chat_remaining = client.table("trip_chat_push_subscriptions").select(
+            "id"
+        ).eq("user_id", user_id).limit(1).execute().data or []
+        client.table("profiles").upsert({
+            "id": user_id,
+            "daily_expense_notifications_enabled": bool(daily_remaining),
+            "trip_chat_notifications_enabled": bool(chat_remaining),
+        }).execute()
+    except Exception:
+        app.logger.exception("Could not disable browser notifications for user %s", user_id)
+        return jsonify(ok=False, error="Could not update browser notification settings."), 503
+    return jsonify(ok=True, enabled=False)
 
 
 @app.route("/profile/daily-expense-notifications", methods=["POST"])
@@ -2353,7 +2450,7 @@ def send_daily_expense_notifications():
             payload = json.dumps({
                 "title": title,
                 "body": message[:240],
-                "url": "/",
+                "url": "/?minto_open=notifications",
                 "tag": f"daily-expenses-{date_key}",
             })
             for subscription in subscriptions:
@@ -5802,21 +5899,70 @@ def _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body):
     recipients.discard(str(sender_user_id))
     if not recipients:
         return
-    profiles = admin.table("profiles").select("id,trip_chat_notifications_enabled").in_("id", list(recipients)).execute().data or []
-    enabled_ids = {str(row["id"]) for row in profiles if row.get("trip_chat_notifications_enabled") is not False}
-    if not enabled_ids:
+    profiles = admin.table("profiles").select(
+        "id,trip_chat_notifications_enabled,daily_expense_notifications_enabled"
+    ).in_("id", list(recipients)).execute().data or []
+    chat_enabled_ids = {
+        str(row["id"]) for row in profiles
+        if row.get("trip_chat_notifications_enabled") is not False
+    }
+    all_push_enabled_ids = {
+        str(row["id"]) for row in profiles
+        if row.get("daily_expense_notifications_enabled") is True
+        and row.get("trip_chat_notifications_enabled") is not False
+    }
+
+    # Existing browser opt-ins are stored in two feature-era tables. Merge
+    # both sources and deduplicate by endpoint so a device registered for both
+    # daily/admin alerts and chat receives exactly one chat push.
+    subscriptions_by_endpoint = {}
+    if chat_enabled_ids:
+        for row in admin.table("trip_chat_push_subscriptions").select(
+            "id,user_id,endpoint,p256dh,auth"
+        ).in_("user_id", list(chat_enabled_ids)).execute().data or []:
+            subscriptions_by_endpoint[row["endpoint"]] = {
+                **row, "_source_table": "trip_chat_push_subscriptions"
+            }
+    if all_push_enabled_ids:
+        for row in admin.table("daily_expense_push_subscriptions").select(
+            "id,user_id,endpoint,p256dh,auth"
+        ).in_("user_id", list(all_push_enabled_ids)).execute().data or []:
+            subscriptions_by_endpoint[row["endpoint"]] = {
+                **row, "_source_table": "daily_expense_push_subscriptions"
+            }
+
+    subscriptions = list(subscriptions_by_endpoint.values())
+    if not subscriptions:
         return
-    subscriptions = admin.table("trip_chat_push_subscriptions").select("id,user_id,endpoint,p256dh,auth").in_("user_id", list(enabled_ids)).execute().data or []
-    payload = json.dumps({"title": f"{sender_name} · {trip.get('name') or 'Trip chat'}", "body": body[:180], "url": url_for("trip_chat", trip_id=trip_id), "tag": f"trip-chat-{trip_id}"})
+    payload = json.dumps({
+        "title": f"{sender_name} · {trip.get('name') or 'Trip chat'}",
+        "body": body[:180],
+        "url": url_for("trip_chat", trip_id=trip_id),
+        "tag": f"trip-chat-{trip_id}",
+    })
     for subscription in subscriptions:
         try:
-            webpush(subscription_info={"endpoint": subscription["endpoint"], "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]}}, data=payload, vapid_private_key=VAPID_PRIVATE_KEY, vapid_claims=dict(VAPID_CLAIMS), ttl=86400)
+            webpush(
+                subscription_info={
+                    "endpoint": subscription["endpoint"],
+                    "keys": {"p256dh": subscription["p256dh"], "auth": subscription["auth"]},
+                },
+                data=payload,
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=dict(VAPID_CLAIMS),
+                ttl=86400,
+            )
         except WebPushException as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status in (404, 410):
-                admin.table("trip_chat_push_subscriptions").delete().eq("id", subscription["id"]).execute()
+                admin.table(subscription["_source_table"]).delete().eq(
+                    "id", subscription["id"]
+                ).execute()
             else:
-                app.logger.warning("Trip chat push failed for recipient %s status %s", subscription["user_id"], status or "unknown")
+                app.logger.warning(
+                    "Trip chat push failed for recipient %s status %s",
+                    subscription["user_id"], status or "unknown"
+                )
 
 
 @app.route("/api/trips/<int:trip_id>/chat", methods=["GET", "POST"])
@@ -7040,6 +7186,24 @@ def user_notifications():
     except Exception as exc:
         app.logger.warning("Notification inbox request failed (%s)", type(exc).__name__)
         return jsonify(ok=False, error="Could not load or update notifications. Please try again."), 500
+
+
+@app.route("/api/realtime-token", methods=["GET"])
+@login_required
+def realtime_token():
+    """Return the current user's short-lived Supabase access token for RLS realtime subscriptions.
+
+    The refresh token and service-role key are never exposed. The response is
+    deliberately non-cacheable; clients keep the access token in memory only.
+    """
+    client = get_user_client()
+    access_token = session.get("access_token")
+    if not access_token:
+        return jsonify(ok=False, error="Please sign in again."), 401
+    response = jsonify(ok=True, access_token=access_token, user_id=str(session["user_id"]))
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 @app.route("/api/fixed-reminders", methods=["GET"])

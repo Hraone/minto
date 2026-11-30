@@ -3332,12 +3332,12 @@
     setCount(notifications.length);
   }
 
-  async function loadNotifications() {
+  async function loadNotifications(force = false) {
     const now = Date.now();
     // Focus and visibilitychange often fire together when returning to a tab.
     // Coalesce those events and avoid overlapping requests from page startup,
     // inbox opening, and the periodic refresh.
-    if (busy || loadingNotifications || now - lastNotificationsLoadAt < 10000) return;
+    if (busy || loadingNotifications || (!force && now - lastNotificationsLoadAt < 10000)) return;
     loadingNotifications = true;
     try {
       const response = await fetch('/api/notifications', {credentials:'same-origin', cache:'no-store', headers:{'Accept':'application/json'}});
@@ -3431,9 +3431,78 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) loadNotifications();
   });
-  window.setInterval(function () {
-    if (!document.hidden && overlay.hidden) loadNotifications();
-  }, 60000);
+  let realtimeClient = null;
+  let realtimeChannel = null;
+  let realtimeConnected = false;
+  let notificationPollTimer = null;
+
+  function setNotificationFallbackInterval() {
+    if (notificationPollTimer) window.clearInterval(notificationPollTimer);
+    // Realtime is primary; polling remains a resilient fallback.
+    const interval = realtimeConnected ? 60000 : 15000;
+    notificationPollTimer = window.setInterval(function () {
+      if (!document.hidden && overlay.hidden) loadNotifications();
+    }, interval);
+  }
+
+  function loadSupabaseSdk() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Realtime library unavailable'));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function connectNotificationRealtime() {
+    try {
+      await loadSupabaseSdk();
+      const tokenResponse = await fetch('/api/realtime-token', {
+        credentials: 'same-origin', cache: 'no-store',
+        headers: {'Accept': 'application/json'}
+      });
+      if (!tokenResponse.ok) throw new Error('Realtime token unavailable');
+      const tokenData = await tokenResponse.json();
+      if (!tokenData.access_token || !tokenData.user_id) throw new Error('Realtime session unavailable');
+
+      realtimeClient = window.supabase.createClient(
+        {{ supabase_url|tojson }},
+        {{ supabase_anon_key|tojson }},
+        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
+      );
+      realtimeClient.realtime.setAuth(tokenData.access_token);
+      realtimeChannel = realtimeClient.channel('minto-inbox-' + tokenData.user_id)
+        .on('postgres_changes', {
+          event:'INSERT', schema:'public', table:'user_notifications',
+          filter:'user_id=eq.' + tokenData.user_id
+        }, () => loadNotifications(true))
+        .subscribe((status) => {
+          realtimeConnected = status === 'SUBSCRIBED';
+          setNotificationFallbackInterval();
+          if (realtimeConnected && !document.hidden) loadNotifications(true);
+        });
+    } catch (_) {
+      realtimeConnected = false;
+      setNotificationFallbackInterval();
+      // Realtime is optional; the inbox continues through authenticated polling.
+    }
+  }
+
+  loadNotifications();
+  setNotificationFallbackInterval();
+  connectNotificationRealtime();
+  window.addEventListener('focus', () => loadNotifications(true));
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) loadNotifications(true);
+  });
+  window.addEventListener('pagehide', function () {
+    if (realtimeClient && realtimeChannel) {
+      realtimeClient.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+  });
 })();
 </script>
 {% endif %}

@@ -1552,6 +1552,23 @@
       <p id="style-save-status" class="preference-status" role="status" aria-live="polite" hidden></p>
     </div>
 
+    <div class="profile-card" id="browser-push-notification-settings">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1 1 220px;">
+          <h2 style="margin:0;font-size:16px;font-weight:750;">All Minto browser notifications</h2>
+          <p style="margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;">Receive Minto inbox alerts, daily expense summaries and Trip Chat messages on this device, even when Minto is closed.</p>
+          <p id="browser-push-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'All browser notifications are enabled.' if browser_push_enabled else 'Browser notifications are currently off.' }}</p>
+        </div>
+        <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
+          <input type="checkbox" id="browser-push-toggle" {% if browser_push_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
+          <span>Enable all</span>
+        </label>
+      </div>
+      {% if not vapid_public_key %}
+      <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">Push notifications are not configured on the server yet.</p>
+      {% endif %}
+    </div>
+
     <div class="profile-card" id="daily-expense-notification-settings">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
         <div style="min-width:0;flex:1 1 220px;">
@@ -1922,7 +1939,11 @@
                 const registration = await navigator.serviceWorker.ready;
                 if (registration.pushManager) {
                   const subscription = await registration.pushManager.getSubscription();
-                  if (subscription) await subscription.unsubscribe();
+                  const chatToggle = document.getElementById('trip-chat-notification-toggle');
+                  // The same browser subscription may still be needed for Trip Chat.
+                  if (subscription && !(chatToggle && chatToggle.checked)) {
+                    await subscription.unsubscribe();
+                  }
                 }
               }
             } catch (_) {
@@ -2085,6 +2106,72 @@
         button.disabled = false;
       }
     });
+  });
+})();
+</script>
+<script>
+(function () {
+  const toggle = document.getElementById('browser-push-toggle');
+  const status = document.getElementById('browser-push-status');
+  if (!toggle) return;
+  const publicKey = {{ vapid_public_key|tojson }};
+  function setStatus(message, failed) {
+    status.textContent = message;
+    status.style.color = failed ? 'var(--negative)' : 'var(--muted)';
+  }
+  function decodeKey(value) {
+    const padding = '='.repeat((4 - value.length % 4) % 4);
+    const raw = atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, ch => ch.charCodeAt(0));
+  }
+  toggle.addEventListener('change', async function () {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    try {
+      let subscription = null;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('Push notifications are not supported by this browser.');
+      }
+      const registration = await navigator.serviceWorker.ready;
+      subscription = await registration.pushManager.getSubscription();
+      if (enabled) {
+        if (!publicKey || !('Notification' in window)) {
+          throw new Error('Push notifications are not configured on the server or are unavailable in this browser.');
+        }
+        let permission = Notification.permission;
+        if (permission === 'default') permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Allow notifications in your browser settings to enable all Minto alerts.');
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly:true,
+            applicationServerKey:decodeKey(publicKey)
+          });
+        }
+      }
+      const response = await fetch('{{ url_for("update_browser_push_notifications") }}', {
+        method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','Accept':'application/json'},
+        body:JSON.stringify({
+          enabled:enabled,
+          subscription:enabled && subscription ? subscription.toJSON() : undefined,
+          endpoint:!enabled && subscription ? subscription.endpoint : undefined,
+          timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Could not update browser notification settings.');
+      const dailyToggle = document.getElementById('daily-expense-notification-toggle');
+      const chatToggle = document.getElementById('trip-chat-notification-toggle');
+      if (dailyToggle) dailyToggle.checked = enabled;
+      if (chatToggle) chatToggle.checked = enabled;
+      if (!enabled && subscription) await subscription.unsubscribe().catch(() => {});
+      setStatus(enabled ? 'All Minto browser notifications are enabled on this device.' : 'All Minto browser notifications are turned off.', false);
+    } catch (error) {
+      toggle.checked = !enabled;
+      setStatus(error.message || 'Could not update browser notifications.', true);
+    } finally {
+      toggle.disabled = false;
+    }
   });
 })();
 </script>

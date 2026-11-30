@@ -2,7 +2,7 @@
 // Static assets are cached for fast loading, and navigations get a branded
 // offline fallback when the network is unavailable. Authenticated pages are
 // never cached or served from cache.
-const CACHE = "minto-static-v7";
+const CACHE = "minto-static-v8";
 const OFFLINE_URL = "/static/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -85,17 +85,26 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
-      // If Minto is already open, bring it forward and open its notification inbox.
-      for (const client of windowClients) {
-        if (client.url.startsWith(self.location.origin) && "focus" in client) {
-          client.postMessage({ type: "MINTO_OPEN_NOTIFICATIONS" });
-          return client.focus();
-        }
-      }
-      // Otherwise launch Minto with a one-time flag to open the inbox after load.
-      return clients.openWindow("/?minto_open=notifications");
-    })
-  );
+  event.waitUntil((async () => {
+    // Notification payloads may deep-link to a trip chat or to the inbox.
+    // Accept same-origin paths only; never navigate an installed app to an
+    // arbitrary URL supplied by a push payload.
+    let target = new URL(
+      event.notification.data && event.notification.data.url
+        ? event.notification.data.url
+        : "/?minto_open=notifications",
+      self.location.origin
+    );
+    if (target.origin !== self.location.origin) {
+      target = new URL("/?minto_open=notifications", self.location.origin);
+    }
+
+    const windowClients = await clients.matchAll({type:"window", includeUncontrolled:true});
+    for (const client of windowClients) {
+      if (!client.url.startsWith(self.location.origin)) continue;
+      if (typeof client.navigate === "function") await client.navigate(target.href);
+      if (typeof client.focus === "function") return client.focus();
+    }
+    return clients.openWindow(target.href);
+  })());
 });
