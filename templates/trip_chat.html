@@ -279,6 +279,29 @@
     if (!body || send.disabled) return;
     send.disabled = true;
     status.textContent = 'Sending…';
+
+    // Render immediately so a slow mobile connection does not make the chat
+    // feel frozen. Replace this temporary bubble only after the server confirms
+    // that Supabase persisted the message.
+    const pending = document.createElement('article');
+    pending.className = 'chat-message mine';
+    pending.dataset.pending = 'true';
+    const pendingMeta = document.createElement('div');
+    pendingMeta.className = 'chat-meta';
+    const pendingSender = document.createElement('span');
+    pendingSender.textContent = 'You';
+    const pendingState = document.createElement('span');
+    pendingState.textContent = 'Sending…';
+    pendingMeta.append(pendingSender, pendingState);
+    const pendingBody = document.createElement('div');
+    pendingBody.className = 'chat-body';
+    pendingBody.textContent = body;
+    pending.append(pendingMeta, pendingBody);
+    const emptyState = document.getElementById('chat-empty');
+    if (emptyState) emptyState.remove();
+    history.appendChild(pending);
+    history.scrollTop = history.scrollHeight;
+
     try {
       const response = await fetch(apiUrl, {
         method: 'POST',
@@ -296,12 +319,14 @@
           : 'Chat returned an unexpected response. Your message was not confirmed as sent.');
       }
       if (!response.ok) throw new Error(data.error || 'Message could not be sent.');
+      pending.remove();
       renderMessage(data.message);
       input.value = '';
       history.scrollTop = history.scrollHeight;
       status.textContent = '';
     } catch (error) {
-      status.textContent = error.message || 'Message could not be sent. Please retry.';
+      pending.remove();
+      status.textContent = (error.message || 'Message could not be sent. Please retry.') + ' Your text is still here; you can retry.';
     } finally { send.disabled = false; input.focus(); }
   });
 
