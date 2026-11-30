@@ -261,6 +261,9 @@
     if (document.visibilityState === 'visible') {
       loadMessages(false, true);
       markRead();
+      setChatFallbackInterval();
+    } else {
+      stopChatFallback();
     }
   });
 
@@ -301,13 +304,18 @@
   let realtimeConnected = false;
   let pollTimer = null;
 
-  function setChatFallbackInterval() {
+  function stopChatFallback() {
     if (pollTimer) window.clearInterval(pollTimer);
-    // Realtime handles normal delivery; keep polling at 12 seconds if the
-    // socket is unavailable and relax to 30 seconds while subscribed.
+    pollTimer = null;
+  }
+
+  function setChatFallbackInterval() {
+    stopChatFallback();
+    if (document.visibilityState !== 'visible') return;
+    // Realtime is primary; use a restrained recovery poll for missed events.
     pollTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') loadMessages(false, true);
-    }, realtimeConnected ? 30000 : 12000);
+    }, realtimeConnected ? 60000 : 20000);
   }
 
   function loadSupabaseSdk() {

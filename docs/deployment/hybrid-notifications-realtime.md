@@ -5,7 +5,8 @@
 Minto uses Supabase Realtime as the primary in-app update path and retains authenticated Flask polling as a fallback:
 
 - Notification inbox: Realtime INSERT events on public.user_notifications; polling every 15 seconds while Realtime is unavailable and every 60 seconds while connected.
-- Trip Chat: Realtime INSERT events on public.trip_chat_messages; incremental polling every 12 seconds while Realtime is unavailable and every 30 seconds while connected.
+- Trip Chat hub: a separate Chat destination lists every trip conversation the user owns or is an active member of. Outside an open conversation, only aggregate unread counts are fetched every 120 seconds while the page is visible; polling pauses while hidden. No chat WebSocket or message history is loaded on ordinary Trip or Personal pages.
+- An open Trip Chat conversation subscribes to Realtime INSERT events on public.trip_chat_messages and loads only incremental history. Authenticated polling remains as a slower fallback when Realtime is unavailable.
 - The chat history API continues to fetch only messages newer than the last rendered cursor during background refreshes.
 - Web Push is separate from in-app Realtime and can deliver while the browser is closed. Push notification clicks honor same-origin deep links (including Trip Chat).
 

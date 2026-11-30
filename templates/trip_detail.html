@@ -551,13 +551,13 @@ document.addEventListener("DOMContentLoaded",toggleSplitBlocks);
   if (!badge) return;
   const apiUrl = {{ url_for('trip_chat_api', trip_id=trip.id)|tojson }};
   const unreadUrl = apiUrl + '?unread_only=1';
+  let unreadPollTimer = null;
+  let busy = false;
   async function refreshUnreadCount() {
+    if (busy || document.visibilityState !== 'visible') return;
+    busy = true;
     try {
-      const response = await fetch(unreadUrl, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: {'Accept': 'application/json'}
-      });
+      const response = await fetch(unreadUrl, {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
       if (!response.ok) return;
       const data = await response.json();
       const count = Math.max(0, Number(data.unread_count || 0));
@@ -566,59 +566,27 @@ document.addEventListener("DOMContentLoaded",toggleSplitBlocks);
       badge.setAttribute('aria-label', count + ' unread chat message' + (count === 1 ? '' : 's'));
     } catch (_) {
       // Keep the trip page usable if chat unread status is temporarily unavailable.
-    }
+    } finally { busy = false; }
   }
-  let realtimeClient = null;
-  let realtimeChannel = null;
-  let realtimeConnected = false;
-  let unreadPollTimer = null;
-  function setUnreadFallbackInterval() {
+  function stopPolling() {
     if (unreadPollTimer) window.clearInterval(unreadPollTimer);
-    unreadPollTimer = window.setInterval(refreshUnreadCount, realtimeConnected ? 30000 : 15000);
+    unreadPollTimer = null;
   }
-  async function connectUnreadRealtime() {
-    try {
-      if (!window.supabase || !window.supabase.createClient) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        });
-      }
-      const tokenResponse = await fetch('/api/realtime-token', {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
-      if (!tokenResponse.ok) throw new Error('Realtime token unavailable');
-      const tokenData = await tokenResponse.json();
-      realtimeClient = window.supabase.createClient(
-        {{ supabase_url|tojson }}, {{ supabase_anon_key|tojson }},
-        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
-      );
-      realtimeClient.realtime.setAuth(tokenData.access_token);
-      realtimeChannel = realtimeClient.channel('minto-trip-unread-' + {{ trip.id|tojson }})
-        .on('postgres_changes', {
-          event:'INSERT', schema:'public', table:'trip_chat_messages',
-          filter:'trip_id=eq.' + {{ trip.id|tojson }}
-        }, refreshUnreadCount)
-        .subscribe(state => {
-          realtimeConnected = state === 'SUBSCRIBED';
-          setUnreadFallbackInterval();
-          if (realtimeConnected) refreshUnreadCount();
-        });
-    } catch (_) {
-      realtimeConnected = false;
-      setUnreadFallbackInterval();
-    }
+  function startPolling() {
+    stopPolling();
+    if (document.visibilityState === 'visible') unreadPollTimer = window.setInterval(refreshUnreadCount, 120000);
   }
   refreshUnreadCount();
-  setUnreadFallbackInterval();
-  connectUnreadRealtime();
+  startPolling();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshUnreadCount();
+    if (document.visibilityState === 'visible') {
+      refreshUnreadCount();
+      startPolling();
+    } else {
+      stopPolling();
+    }
   });
-  window.addEventListener('pagehide', () => {
-    if (realtimeClient && realtimeChannel) realtimeClient.removeChannel(realtimeChannel);
-  });
+  window.addEventListener('pagehide', stopPolling);
 })();
 </script>
 {% endblock %}
