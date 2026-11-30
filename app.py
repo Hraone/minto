@@ -6030,10 +6030,14 @@ def direct_friend_chat_api(username):
         }
         for row in rows:
             row["sender_name"] = names.get(str(row.get("sender_user_id")), "Friend")
-        # Mark the incoming messages read in the same round trip as history.
-        client.table("direct_messages").update({
-            "read_at": datetime.now(timezone.utc).isoformat()
-        }).eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
+        # Mark incoming messages read without making a second browser request.
+        # A read-marker failure must not prevent the conversation from opening.
+        try:
+            client.table("direct_messages").update({
+                "read_at": datetime.now(timezone.utc).isoformat()
+            }).eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
+        except Exception:
+            app.logger.exception("Could not mark direct messages read during history load")
         return jsonify({"messages": rows})
     except Exception:
         app.logger.exception("Could not load direct friend messages")
