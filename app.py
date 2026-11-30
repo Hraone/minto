@@ -5862,11 +5862,12 @@ def trip_chat_unread_counts():
     ).eq("active", True).execute().data or []
     trip_ids = {int(row["id"]) for row in owned if row.get("id") is not None}
     trip_ids.update(int(row["trip_id"]) for row in memberships if row.get("trip_id") is not None)
+    client = get_user_client()
     counts = {}
     for trip_id in trip_ids:
-        trip = get_trip_or_none(get_user_client(), user_id, trip_id)
-        if trip and _can_access_trip_chat(get_user_client(), trip, user_id):
-            counts[str(trip_id)] = _trip_chat_unread_count(get_user_client(), trip_id, user_id)
+        trip = get_trip_or_none(client, user_id, trip_id)
+        if trip and _can_access_trip_chat(client, trip, user_id):
+            counts[str(trip_id)] = _trip_chat_unread_count(client, trip_id, user_id)
     return jsonify(counts=counts, total=sum(counts.values()))
 
 
