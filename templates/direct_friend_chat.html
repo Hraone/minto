@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Chat with {{ friend_name }} · Minto{% endblock %}
+{% block content %}
+<style>
+.dm-wrap{width:calc(100% - 28px);max-width:850px;margin:12px auto 28px;min-width:0}
+.dm-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.dm-back{color:var(--muted);text-decoration:none;font-size:13px}
+.dm-person{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.dm-avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;background:var(--surface-alt)}
+.dm-avatar img{width:100%;height:100%;object-fit:cover}
+.dm-title{font-size:18px;font-weight:800;overflow-wrap:anywhere}
+.dm-sub{font-size:12px;color:var(--muted)}
+.dm-panel{height:min(70vh,720px);min-height:360px;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:15px;background:var(--surface);overflow:hidden}
+.dm-history{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.dm-message{max-width:min(82%,600px);align-self:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:13px;background:var(--surface-subtle);overflow-wrap:anywhere}
+.dm-message.mine{align-self:flex-end;background:var(--theme-accent-soft)}
+.dm-meta{display:flex;gap:10px;margin-bottom:4px;color:var(--muted);font-size:10px}
+.dm-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
+.dm-composer{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid var(--border)}
+.dm-composer textarea{flex:1;min-width:0;min-height:44px;max-height:120px;margin:0}
+.dm-composer button{width:auto;min-width:72px;margin:0}
+.dm-status{padding:6px 10px;color:var(--muted);font-size:12px}
+@media(max-width:600px){.dm-wrap{width:calc(100% - 16px);margin:6px auto 14px}.dm-panel{height:calc(100dvh - 190px);min-height:0}.dm-history{padding:10px}.dm-composer{padding-bottom:max(10px,env(safe-area-inset-bottom))}.dm-message{max-width:92%}}
+</style>
+<div class="dm-wrap">
+  <header class="dm-head">
+    <a class="dm-back" href="{{ url_for('chat_hub') }}">← Chats</a>
+    <div class="dm-person">
+      <span class="dm-avatar"><img src="{{ url_for('static', filename='avatars/' ~ friend_avatar ~ '.webp') }}?v={{ asset_version }}" alt=""></span>
+      <div><div class="dm-title">{{ friend_name }}</div><div class="dm-sub">@{{ friend_username }} · Minto friend</div></div>
+    </div>
+  </header>
+  <section class="dm-panel" aria-label="Private conversation">
+    <div class="dm-history" id="dm-history" aria-live="polite"><div class="dm-status">Loading messages…</div></div>
+    <div class="dm-status" id="dm-status" role="status"></div>
+    <form class="dm-composer" id="dm-form">
+      <textarea id="dm-input" maxlength="4000" rows="1" placeholder="Write a message…" required></textarea>
+      <button id="dm-send" type="submit">Send</button>
+    </form>
+  </section>
+</div>
+<script>
+(() => {
+  const api = {{ url_for('direct_friend_chat_api', username=friend_username)|tojson }};
+  const history = document.getElementById('dm-history');
+  const status = document.getElementById('dm-status');
+  const form = document.getElementById('dm-form');
+  const input = document.getElementById('dm-input');
+  const send = document.getElementById('dm-send');
+  const seen = new Set();
+
+  function render(row) {
+    const id = String(row.id);
+    if (seen.has(id)) return;
+    seen.add(id);
+    history.querySelector('.dm-status')?.remove();
+    const article = document.createElement('article');
+    article.className = 'dm-message' + (String(row.sender_user_id) === {{ session.get('user_id')|tojson }} ? ' mine' : '');
+    const meta = document.createElement('div');
+    meta.className = 'dm-meta';
+    const who = document.createElement('span');
+    who.textContent = row.sender_name || 'Friend';
+    const when = document.createElement('time');
+    const date = new Date(row.created_at);
+    when.textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+    meta.append(who, when);
+    const body = document.createElement('div');
+    body.className = 'dm-body';
+    body.textContent = row.body || '';
+    article.append(meta, body);
+    history.appendChild(article);
+  }
+
+  async function load() {
+    try {
+      const response = await fetch(api, {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load messages.');
+      data.messages.forEach(render);
+      if (!seen.size) {
+        const empty = document.createElement('div');
+        empty.className = 'dm-status';
+        empty.textContent = 'No messages yet. Say hello!';
+        history.appendChild(empty);
+      }
+      history.scrollTop = history.scrollHeight;
+      await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'mark_read'})});
+    } catch (error) { status.textContent = error.message || 'Could not load messages.'; }
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const body = input.value.trim();
+    if (!body || send.disabled) return;
+    send.disabled = true;
+    const pending = document.createElement('article');
+    pending.className = 'dm-message mine';
+    pending.textContent = body + ' · Sending…';
+    history.appendChild(pending);
+    history.scrollTop = history.scrollHeight;
+    try {
+      const response = await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({body})});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Message could not be sent.');
+      pending.remove();
+      render(data.message);
+      input.value = '';
+      status.textContent = '';
+      history.scrollTop = history.scrollHeight;
+    } catch(error) {
+      pending.remove();
+      status.textContent = (error.message || 'Message could not be sent.') + ' Your text is still here; retry when ready.';
+    } finally { send.disabled = false; input.focus(); }
+  });
+
+  load();
+  window.setInterval(load, 12000);
+})();
+</script>
+{% endblock %}
