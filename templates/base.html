@@ -3278,6 +3278,8 @@
 
   let notifications = [];
   let busy = false;
+  let loadingNotifications = false;
+  let lastNotificationsLoadAt = 0;
 
   function setCount(count) {
     const total = Number(count) || 0;
@@ -3331,12 +3333,18 @@
   }
 
   async function loadNotifications() {
-    if (busy) return;
+    const now = Date.now();
+    // Focus and visibilitychange often fire together when returning to a tab.
+    // Coalesce those events and avoid overlapping requests from page startup,
+    // inbox opening, and the periodic refresh.
+    if (busy || loadingNotifications || now - lastNotificationsLoadAt < 10000) return;
+    loadingNotifications = true;
     try {
       const response = await fetch('/api/notifications', {credentials:'same-origin', cache:'no-store', headers:{'Accept':'application/json'}});
       if (!response.ok) throw new Error('Unable to load notifications');
       const data = await response.json();
       notifications = Array.isArray(data.items) ? data.items : [];
+      lastNotificationsLoadAt = Date.now();
       renderItems();
     } catch (error) {
       list.replaceChildren();
@@ -3344,6 +3352,8 @@
       status.className = 'minto-notification-status';
       status.textContent = 'Notifications couldn’t be loaded. Please try again.';
       list.appendChild(status);
+    } finally {
+      loadingNotifications = false;
     }
   }
 
