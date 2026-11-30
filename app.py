@@ -5852,6 +5852,7 @@ def chat_hub():
         "chat_hub.html",
         conversations=conversations,
         friends=friend_data.get("friends", []),
+        profile_avatars=PROFILE_AVATARS,
     )
 
 
