@@ -50,7 +50,7 @@
   const seen = new Set();
   let loading = false;
 
-  function render(row) {
+  function render(row, prepend = false) {
     const id = String(row.id);
     if (seen.has(id)) return;
     seen.add(id);
@@ -69,30 +69,74 @@
     body.className = 'dm-body';
     body.textContent = row.body || '';
     article.append(meta, body);
-    history.appendChild(article);
+    if (prepend) {
+      const first = [...history.children].find(el => el.classList.contains('dm-message'));
+      if (first) history.insertBefore(article, first); else history.appendChild(article);
+    } else history.appendChild(article);
   }
 
-  async function load() {
+  let nextBefore = null;
+  let nextBeforeId = null;
+  let hasOlder = false;
+  let latestMessage = null;
+
+  async function load(older = false, background = false) {
     if (loading) return;
+    if (older && !hasOlder) return;
     loading = true;
+    const beforeHeight = history.scrollHeight;
+    const oldTop = history.scrollTop;
     const wasNearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 80;
     try {
-      const response = await fetch(api, {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
+      const url = new URL(api, window.location.origin);
+      if (older && nextBefore) {
+        url.searchParams.set('before', nextBefore);
+        url.searchParams.set('before_id', nextBeforeId);
+        url.searchParams.set('limit', '10');
+      } else if (background && latestMessage) {
+        url.searchParams.set('after', latestMessage.created_at);
+        url.searchParams.set('after_id', String(latestMessage.id));
+      } else {
+        url.searchParams.set('limit', '5');
+      }
+      const response = await fetch(url, {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load messages.');
-      data.messages.forEach(render);
-      if (!seen.size && !document.getElementById('dm-empty')) {
-        const empty = document.createElement('div');
-        empty.id = 'dm-empty';
-        empty.className = 'dm-status';
-        empty.textContent = 'No messages yet. Say hello!';
-        history.appendChild(empty);
+      if (older) {
+        [...data.messages].reverse().forEach(row => render(row, true));
+        history.scrollTop = oldTop + history.scrollHeight - beforeHeight;
+      } else {
+        data.messages.forEach(row => render(row));
+        if (data.messages.length) {
+          const last = data.messages[data.messages.length - 1];
+          if (!latestMessage || last.created_at > latestMessage.created_at ||
+              (last.created_at === latestMessage.created_at && Number(last.id) > Number(latestMessage.id))) {
+            latestMessage = {id:last.id,created_at:last.created_at};
+          }
+        }
+        if (!seen.size && !document.getElementById('dm-empty')) {
+          const empty = document.createElement('div');
+          empty.id = 'dm-empty';
+          empty.className = 'dm-status';
+          empty.textContent = 'No messages yet. Say hello!';
+          history.appendChild(empty);
+        }
+        if (!background || wasNearBottom) history.scrollTop = history.scrollHeight;
       }
-      if (wasNearBottom || !seen.size) history.scrollTop = history.scrollHeight;
-      status.textContent = '';
-    } catch (error) { status.textContent = error.message || 'Could not load messages.'; }
-    finally { loading = false; }
+      if (!background || older) {
+        nextBefore = data.next_before || nextBefore;
+        nextBeforeId = data.next_before_id || nextBeforeId;
+        hasOlder = Boolean(data.has_more && nextBefore && nextBeforeId);
+      }
+      status.textContent = hasOlder ? 'Scroll up to load older messages' : '';
+    } catch (error) {
+      status.textContent = error.message || 'Could not load messages.';
+    } finally { loading = false; }
   }
+
+  history.addEventListener('scroll', () => {
+    if (history.scrollTop < 70 && hasOlder && !loading) load(true);
+  }, {passive:true});
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -120,7 +164,7 @@
   });
 
   load();
-  window.setInterval(load, 12000);
+  window.setInterval(() => load(false, true), 12000);
 })();
 </script>
 {% endblock %}
