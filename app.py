@@ -9,6 +9,7 @@ import json
 import re
 import time
 import base64
+import threading
 from functools import wraps
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -1023,46 +1024,132 @@ class SessionExpired(Exception):
     """The saved Supabase session is no longer usable; ask the user to sign in."""
 
 
+# Supabase refresh tokens rotate on every successful refresh. Keep a short-lived,
+# process-local map of token aliases so concurrent requests carrying the same
+# signed Flask cookie can reuse the newest token pair instead of refreshing the
+# same parent token twice. This coordinator assumes one Gunicorn worker per
+# Railway instance; see the deployment note in the repository.
+_AUTH_REFRESH_CACHE = {}
+_AUTH_REFRESH_CACHE_LOCK = threading.Lock()
+_AUTH_REFRESH_CACHE_TTL_SECONDS = 12 * 60 * 60
+_AUTH_REFRESH_CACHE_MAX_ALIASES = 4096
+
+
+def _refresh_token_fingerprint(token):
+    import hashlib
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _get_auth_refresh_state(refresh_token):
+    fingerprint = _refresh_token_fingerprint(refresh_token)
+    now = time.time()
+    with _AUTH_REFRESH_CACHE_LOCK:
+        # Remove aliases belonging to sessions that have not been used recently.
+        for alias, state in list(_AUTH_REFRESH_CACHE.items()):
+            if now - state["last_used"] > _AUTH_REFRESH_CACHE_TTL_SECONDS:
+                _AUTH_REFRESH_CACHE.pop(alias, None)
+
+        state = _AUTH_REFRESH_CACHE.get(fingerprint)
+        if state is None:
+            state = {
+                "lock": threading.Lock(),
+                "access_token": session.get("access_token"),
+                "refresh_token": refresh_token,
+                "expires_at": session.get("expires_at"),
+                "last_used": now,
+            }
+            _AUTH_REFRESH_CACHE[fingerprint] = state
+        else:
+            state["last_used"] = now
+        return fingerprint, state
+
+
+def _remember_auth_refresh_state(fingerprint, state):
+    now = time.time()
+    state["last_used"] = now
+    with _AUTH_REFRESH_CACHE_LOCK:
+        # Keep both the consumed token and the newly issued token as aliases
+        # to the same state. Requests already in flight may still carry either.
+        _AUTH_REFRESH_CACHE[fingerprint] = state
+        _AUTH_REFRESH_CACHE[_refresh_token_fingerprint(state["refresh_token"])] = state
+        if len(_AUTH_REFRESH_CACHE) > _AUTH_REFRESH_CACHE_MAX_ALIASES:
+            for alias, cached_state in list(_AUTH_REFRESH_CACHE.items()):
+                if now - cached_state["last_used"] > _AUTH_REFRESH_CACHE_TTL_SECONDS:
+                    _AUTH_REFRESH_CACHE.pop(alias, None)
+            while len(_AUTH_REFRESH_CACHE) > _AUTH_REFRESH_CACHE_MAX_ALIASES:
+                _AUTH_REFRESH_CACHE.pop(next(iter(_AUTH_REFRESH_CACHE)))
+
+
 def refresh_if_needed(client):
-    """Refresh the Supabase access token without logging users out on transient
-    Auth API/network failures. Refresh requests can overlap across mobile tabs;
-    a failed concurrent refresh must not erase a session updated by another
-    request. Definitively invalid refresh tokens still require a new login."""
-    expires_at = session.get("expires_at")
+    """Refresh once per browser session inside this app process.
+
+    Supabase rotates refresh tokens. Requests arriving with an older cookie
+    after another request has already refreshed it reuse the newest pair from
+    the coordinator cache. A transient refresh failure never clears a session;
+    a definitively rejected token still requires a new login.
+    """
     refresh_token = session.get("refresh_token")
+    expires_at = session.get("expires_at")
     if not refresh_token or expires_at is None:
         if session.get("user_id"):
             app.logger.info("Supabase session is incomplete; requiring sign-in")
             session.clear()
             raise SessionExpired
         return
-    if datetime.now(timezone.utc).timestamp() < float(expires_at) - 60:
-        return
-    try:
-        result = client.auth.refresh_session(refresh_token)
-        session["access_token"] = result.session.access_token
-        # Supabase rotates refresh tokens; always persist the newest value.
-        session["refresh_token"] = result.session.refresh_token
-        session["expires_at"] = result.session.expires_at
-    except Exception as exc:
-        message = str(exc).lower()
-        terminal_auth_errors = (
-            "invalid refresh token",
-            "refresh token not found",
-            "refresh token expired",
-            "refresh token revoked",
-        )
-        if any(marker in message for marker in terminal_auth_errors):
-            app.logger.info("Supabase refresh token is no longer valid; requiring sign-in (%s)", type(exc).__name__)
-            session.clear()
-            raise SessionExpired from exc
 
-        # Do not clear the signed Flask session for a timeout, network error,
-        # temporary Supabase outage, or a concurrent refresh race. Stop this
-        # request before it makes database calls with an expired access token.
-        app.logger.warning("Supabase token refresh temporarily failed (%s)", type(exc).__name__)
-        raise SessionRefreshUnavailable from exc
+    fingerprint, state = _get_auth_refresh_state(refresh_token)
+    with state["lock"]:
+        # A parallel request may already have rotated this cookie's token.
+        latest_expires_at = state.get("expires_at")
+        latest_refresh_token = state.get("refresh_token")
+        latest_access_token = state.get("access_token")
+        if latest_refresh_token and latest_refresh_token != refresh_token:
+            session["refresh_token"] = latest_refresh_token
+            session["access_token"] = latest_access_token
+            session["expires_at"] = latest_expires_at
+            refresh_token = latest_refresh_token
+            expires_at = latest_expires_at
+            fingerprint = _refresh_token_fingerprint(refresh_token)
+        else:
+            # Seed the coordinator from the browser cookie on first use.
+            state["access_token"] = session.get("access_token")
+            state["refresh_token"] = refresh_token
+            state["expires_at"] = expires_at
 
+        if datetime.now(timezone.utc).timestamp() < float(expires_at) - 60:
+            state["last_used"] = time.time()
+            return
+
+        try:
+            result = client.auth.refresh_session(refresh_token)
+            session["access_token"] = result.session.access_token
+            session["refresh_token"] = result.session.refresh_token
+            session["expires_at"] = result.session.expires_at
+            state["access_token"] = result.session.access_token
+            state["refresh_token"] = result.session.refresh_token
+            state["expires_at"] = result.session.expires_at
+            _remember_auth_refresh_state(fingerprint, state)
+        except Exception as exc:
+            message = str(exc).lower()
+            terminal_auth_errors = (
+                "invalid refresh token",
+                "refresh token not found",
+                "refresh token expired",
+                "refresh token revoked",
+                "already used",
+            )
+            if any(marker in message for marker in terminal_auth_errors):
+                app.logger.info(
+                    "Supabase refresh token is no longer valid; requiring sign-in (%s)",
+                    type(exc).__name__,
+                )
+                session.clear()
+                raise SessionExpired from exc
+
+            app.logger.warning(
+                "Supabase token refresh temporarily failed (%s)", type(exc).__name__
+            )
+            raise SessionRefreshUnavailable from exc
 
 def get_user_client() -> Client:
     """A client carrying the logged-in user's access token, so Supabase's
@@ -1446,17 +1533,12 @@ def passkey_token():
     passkey. The session is refreshed first and the new tokens saved, so the
     page's copy never needs to refresh (which would rotate the refresh token
     and knock this Flask session out)."""
-    try:
-        result = get_client().auth.refresh_session(session["refresh_token"])
-    except Exception:
-        session.clear()
-        return jsonify(error="Please log in again."), 401
-    session["access_token"] = result.session.access_token
-    session["refresh_token"] = result.session.refresh_token
-    session["expires_at"] = result.session.expires_at
+    # login_required already called get_user_client(), which runs the
+    # coordinated refresh path. Do not rotate the same refresh token again here.
+    get_user_client()
     return jsonify(
-        access_token=result.session.access_token,
-        refresh_token=result.session.refresh_token,
+        access_token=session["access_token"],
+        refresh_token=session["refresh_token"],
     )
 
 
@@ -7378,6 +7460,15 @@ def auto_open_wrapped_on_release_day():
                     "id": user_id, "monthly_wrapped_seen": month_key
                 }).execute()
                 return redirect(url_for("wrapped", kind="monthly", period_key=month_key))
+    except SessionExpired:
+        # This optional before-request feature must not emit a traceback or
+        # swallow the login redirect when the user's Supabase session expired.
+        session.clear()
+        flash("Your session has expired. Please log in again.")
+        return redirect(url_for("login"))
+    except SessionRefreshUnavailable:
+        app.logger.info("Wrapped auto-open skipped because auth refresh is temporarily unavailable")
+        return None
     except Exception:
         app.logger.exception("Wrapped auto-open check failed")
     return None
