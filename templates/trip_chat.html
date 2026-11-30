@@ -179,6 +179,7 @@
     try {
       const url = new URL(apiUrl, window.location.origin);
       if (older && nextBefore) {
+        url.searchParams.set('limit', '10');
         url.searchParams.set('before', nextBefore);
         if (nextBeforeId) url.searchParams.set('before_id', nextBeforeId);
       } else if (background) {
@@ -187,6 +188,8 @@
         const cursor = latestMessage || emptyChatCursor;
         url.searchParams.set('after', cursor.created_at);
         url.searchParams.set('after_id', String(cursor.id));
+      } else {
+        url.searchParams.set('limit', '5');
       }
       const response = await fetch(url, {
         credentials: 'same-origin',
@@ -234,6 +237,10 @@
       if (empty && !seen.size) empty.textContent = 'Messages could not be loaded. Please retry.';
     } finally { loading = false; }
   }
+
+  history.addEventListener('scroll', () => {
+    if (history.scrollTop < 70 && hasOlder && !loading) loadMessages(true);
+  }, {passive:true});
 
   function updateOlderButton() {
     let button = document.getElementById('chat-load-older');
