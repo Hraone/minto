@@ -98,7 +98,7 @@ body.minto-chat-page .page-content{display:flex;flex:1 1 auto;height:auto;min-he
           <div class="chat-section-heading"><span>Friends</span><span>{{ friends|length }}</span></div>
           {% if friends %}
             {% for person in friends %}
-            <div class="chat-contact" data-chat-search="{{ (person.display_name ~ ' ' ~ person.username)|lower }}">
+            <a class="chat-contact" href="{{ url_for('direct_friend_chat', username=person.username) }}" data-chat-search="{{ (person.display_name ~ ' ' ~ person.username)|lower }}">
               <span class="chat-contact-avatar">
                 <img src="{{ url_for('static', filename='avatars/' ~ (person.profile_avatar if person.profile_avatar in profile_avatars else 'avatar-01') ~ '.webp') }}?v={{ asset_version }}" alt="">
               </span>
@@ -106,8 +106,8 @@ body.minto-chat-page .page-content{display:flex;flex:1 1 auto;height:auto;min-he
                 <span class="chat-contact-name">{{ person.display_name }}</span>
                 <span class="chat-contact-sub">@{{ person.username }}</span>
               </span>
-              <span class="chat-kind">Friend</span>
-            </div>
+              <span class="chat-kind">Message</span>
+            </a>
             {% endfor %}
           {% else %}
             <div class="chat-empty-list">Your accepted Minto friends will appear here. Find people using Manage friends.</div>
