@@ -30,12 +30,21 @@ grant usage, select on sequence public.direct_messages_id_seq to authenticated;
 revoke update on public.direct_messages from authenticated;
 grant update (read_at) on public.direct_messages to authenticated;
 
-create or replace function public.are_minto_friends(p_user_one uuid, p_user_two uuid)
-returns boolean language sql stable security definer set search_path = public, pg_temp as $
+create or replace function public.are_minto_friends(
+    p_user_one uuid,
+    p_user_two uuid
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
     select exists (
-        select 1 from public.friends f
-         where f.user_a = least(p_user_one, p_user_two)
-           and f.user_b = greatest(p_user_one, p_user_two)
+        select 1
+        from public.friends f
+        where f.user_a = least(p_user_one, p_user_two)
+          and f.user_b = greatest(p_user_one, p_user_two)
     );
 $;
 revoke all on function public.are_minto_friends(uuid, uuid) from public;
