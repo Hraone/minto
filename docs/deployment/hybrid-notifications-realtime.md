@@ -29,7 +29,7 @@ The browser loads the Supabase JS v2 client from jsDelivr on pages that use Real
 
 ## Browser push: all Minto alerts
 
-The Profile page now has a master All Minto browser notifications toggle. Enabling it requires an explicit browser permission grant and saves the same browser subscription to the existing daily-expense and Trip Chat subscription tables. It enables the existing account preferences for daily summaries and Trip Chat. Existing per-feature controls remain available.
+The Profile page now has a master All Minto browser notifications toggle. Enabling it requires an explicit browser permission grant and saves the same browser subscription to the existing daily-expense and Trip Chat subscription tables. It enables the existing account preferences for daily summaries and Trip Chat. Existing per-feature controls remain available. Turning the master switch off removes only the current browser's endpoint; other registered devices remain enabled.
 
 Admin inbox alerts and daily summaries use the daily-expense subscription table; Trip Chat push merges both subscription tables and deduplicates by endpoint. Expired endpoints are removed from the table that supplied them.
 
@@ -37,7 +37,7 @@ Admin inbox alerts and daily summaries use the daily-expense subscription table;
 
 1. Apply the migrations before deploying.
 2. Deploy the feature branch/merge commit to Railway.
-3. In Profile, enable All Minto browser notifications on each device/browser that should receive push.
+3. In Profile, enable All Minto browser notifications on each device/browser that should receive push. The master switch is device-scoped for subscription removal; other devices on the same account are preserved.
 4. Open two authenticated sessions. Insert a test inbox notification and send a Trip Chat message.
 5. Confirm the inbox and open chat update without waiting for the fallback interval.
 6. Disconnect or block the Realtime WebSocket and confirm polling still updates both views.
