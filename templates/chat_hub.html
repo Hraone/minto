@@ -31,6 +31,12 @@ body.minto-chat-page .page-content{display:flex;flex:1 1 auto;height:auto;min-he
 .chat-search:focus{border-color:var(--theme-accent);box-shadow:0 0 0 3px var(--ring)}
 .chat-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 10px 18px}
 .chat-section{margin-top:10px}
+.chat-archive{border-top:1px solid var(--border);padding-top:8px}
+.chat-archive summary{cursor:pointer;list-style:none}
+.chat-archive summary::-webkit-details-marker{display:none}
+.chat-archive summary::after{content:'＋';font-size:14px;color:var(--muted)}
+.chat-archive[open] summary::after{content:'−'}
+.chat-archive .chat-contact{padding-left:18px}
 .chat-section-heading{display:flex;align-items:center;justify-content:space-between;padding:9px 9px 7px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
 .chat-contact{display:flex;align-items:center;gap:12px;width:100%;padding:11px 10px;border:0;border-radius:11px;background:transparent;color:var(--text);text-align:left;text-decoration:none;min-width:0}
 .chat-contact:hover{background:var(--surface-subtle)}
@@ -132,6 +138,23 @@ body.minto-chat-page .page-content{display:flex;flex:1 1 auto;height:auto;min-he
             <div class="chat-empty-list">Your trip group conversations will appear here when available.</div>
           {% endif %}
         </section>
+        {% if archived_conversations %}
+        <details class="chat-section chat-archive">
+          <summary class="chat-section-heading"><span>Archived trips</span><span>{{ archived_conversations|length }}</span></summary>
+          {% for item in archived_conversations %}
+          <a class="chat-contact" href="{{ url_for('trip_chat', trip_id=item.trip.id) }}" data-chat-search="{{ (item.trip.name or ('Trip ' ~ item.trip.id))|lower }}">
+            <span class="chat-contact-avatar" style="border-radius:13px">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            <span class="chat-contact-copy">
+              <span class="chat-contact-name">{{ item.trip.name or ('Trip ' ~ item.trip.id) }}</span>
+              <span class="chat-contact-sub">Completed trip · Archived</span>
+            </span>
+            {% if item.unread_count %}<span class="chat-unread-count">{{ item.unread_count if item.unread_count < 100 else '99+' }}</span>{% endif %}
+          </a>
+          {% endfor %}
+        </details>
+        {% endif %}
       </div>
     </aside>
     <section class="chat-welcome" aria-label="Chat welcome">
