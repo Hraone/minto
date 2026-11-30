@@ -2129,15 +2129,18 @@
     toggle.disabled = true;
     try {
       let subscription = null;
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('Push notifications are not supported by this browser.');
+      }
+      const registration = await navigator.serviceWorker.ready;
+      subscription = await registration.pushManager.getSubscription();
       if (enabled) {
-        if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-          throw new Error('Push notifications are unavailable in this browser or are not configured on the server.');
+        if (!publicKey || !('Notification' in window)) {
+          throw new Error('Push notifications are not configured on the server or are unavailable in this browser.');
         }
         let permission = Notification.permission;
         if (permission === 'default') permission = await Notification.requestPermission();
         if (permission !== 'granted') throw new Error('Allow notifications in your browser settings to enable all Minto alerts.');
-        const registration = await navigator.serviceWorker.ready;
-        subscription = await registration.pushManager.getSubscription();
         if (!subscription) {
           subscription = await registration.pushManager.subscribe({
             userVisibleOnly:true,
@@ -2150,7 +2153,8 @@
         headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','Accept':'application/json'},
         body:JSON.stringify({
           enabled:enabled,
-          subscription:subscription ? subscription.toJSON() : undefined,
+          subscription:enabled && subscription ? subscription.toJSON() : undefined,
+          endpoint:!enabled && subscription ? subscription.endpoint : undefined,
           timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
         })
       });
