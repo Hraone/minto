@@ -6016,29 +6016,55 @@ def direct_friend_chat_api(username):
             return jsonify({"error": "Message could not be saved. Check the direct-messaging migration and try again."}), 503
 
     try:
-        rows = (
+        limit = 5
+        before = (request.args.get("before") or "").strip()
+        before_id = (request.args.get("before_id") or "").strip()
+        after = (request.args.get("after") or "").strip()
+        after_id = (request.args.get("after_id") or "").strip()
+        is_delta = bool(after and after_id.isdigit() and not before)
+        query = (
             client.table("direct_messages").select(
                 "id,sender_user_id,recipient_user_id,body,created_at,read_at"
             )
             .or_(f"and(sender_user_id.eq.{user_id},recipient_user_id.eq.{friend_id}),and(sender_user_id.eq.{friend_id},recipient_user_id.eq.{user_id})")
-            .order("created_at", desc=True).order("id", desc=True).limit(50).execute().data or []
         )
-        rows.reverse()
+        if is_delta:
+            query = query.or_(
+                f"created_at.gt.{after},and(created_at.eq.{after},id.gt.{int(after_id)})"
+            ).order("created_at").order("id").limit(100)
+        else:
+            query = query.order("created_at", desc=True).order("id", desc=True).limit(limit + 1)
+            if before and before_id.isdigit():
+                query = query.or_(
+                    f"created_at.lt.{before},and(created_at.eq.{before},id.lt.{int(before_id)})"
+                )
+        rows = query.execute().data or []
+        has_more = False if is_delta else len(rows) > limit
+        if not is_delta:
+            rows = rows[:limit]
+            rows.reverse()
         names = {
             user_id: (session.get("display_name") or "").strip() or "You",
             friend_id: friend.get("display_name") or friend.get("username") or "Friend",
         }
         for row in rows:
             row["sender_name"] = names.get(str(row.get("sender_user_id")), "Friend")
-        # Mark incoming messages read without making a second browser request.
-        # A read-marker failure must not prevent the conversation from opening.
-        try:
-            client.table("direct_messages").update({
-                "read_at": datetime.now(timezone.utc).isoformat()
-            }).eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
-        except Exception:
-            app.logger.exception("Could not mark direct messages read during history load")
-        return jsonify({"messages": rows})
+        if not before and not is_delta:
+            # Mark incoming messages read during the initial recent-history fetch.
+            try:
+                client.table("direct_messages").update({
+                    "read_at": datetime.now(timezone.utc).isoformat()
+                }).eq("sender_user_id", friend_id).eq("recipient_user_id", user_id).is_("read_at", "null").execute()
+            except Exception:
+                app.logger.exception("Could not mark direct messages read during history load")
+        oldest = rows[0] if rows and not is_delta else None
+        return jsonify({
+            "messages": rows,
+            "has_more": has_more,
+            "next_before": oldest.get("created_at") if has_more and oldest else None,
+            "next_before_id": oldest.get("id") if has_more and oldest else None,
+            "delta": is_delta,
+        })
     except Exception:
         app.logger.exception("Could not load direct friend messages")
         return jsonify({"error": "Messages could not be loaded. Apply the direct-messaging migration and retry."}), 503
@@ -6350,7 +6376,10 @@ def trip_chat_api(trip_id):
         unread_count = 0
         if request.args.get("messages_only") != "1":
             unread_count = _trip_chat_unread_count(client, trip_id, user_id)
-        limit = 25
+        try:
+            limit = max(5, min(int(request.args.get("limit") or 5), 25))
+        except (TypeError, ValueError):
+            limit = 5
         before = (request.args.get("before") or "").strip()
         before_id = (request.args.get("before_id") or "").strip()
         after = (request.args.get("after") or "").strip()
