@@ -22,6 +22,8 @@ create index if not exists direct_messages_unread_recipient_idx
     where read_at is null;
 
 alter table public.direct_messages enable row level security;
+grant select, insert on public.direct_messages to authenticated;
+grant usage, select on sequence public.direct_messages_id_seq to authenticated;
 
 -- Recipients may update only the read marker, never rewrite message content
 -- or change either participant.
