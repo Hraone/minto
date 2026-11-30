@@ -5847,7 +5847,12 @@ def chat_hub():
         0 if item["trip"].get("status") == "active" else 1,
         (item["trip"].get("name") or "").casefold(),
     ))
-    return render_template("chat_hub.html", conversations=conversations)
+    friend_data = load_friend_center(client)
+    return render_template(
+        "chat_hub.html",
+        conversations=conversations,
+        friends=friend_data.get("friends", []),
+    )
 
 
 @app.route("/api/trip-chat/unread-counts")
