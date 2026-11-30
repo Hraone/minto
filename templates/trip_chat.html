@@ -296,8 +296,79 @@
     } finally { send.disabled = false; input.focus(); }
   });
 
+  let realtimeClient = null;
+  let realtimeChannel = null;
+  let realtimeConnected = false;
+  let pollTimer = null;
+
+  function setChatFallbackInterval() {
+    if (pollTimer) window.clearInterval(pollTimer);
+    // Realtime handles normal delivery; keep polling at 12 seconds if the
+    // socket is unavailable and relax to 30 seconds while subscribed.
+    pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadMessages(false, true);
+    }, realtimeConnected ? 30000 : 12000);
+  }
+
+  function loadSupabaseSdk() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('Realtime library unavailable'));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function connectChatRealtime() {
+    try {
+      await loadSupabaseSdk();
+      const tokenResponse = await fetch('/api/realtime-token', {
+        credentials:'same-origin', cache:'no-store',
+        headers:{'Accept':'application/json'}
+      });
+      if (!tokenResponse.ok) throw new Error('Realtime token unavailable');
+      const tokenData = await tokenResponse.json();
+      if (!tokenData.access_token) throw new Error('Realtime session unavailable');
+
+      realtimeClient = window.supabase.createClient(
+        {{ supabase_url|tojson }},
+        {{ supabase_anon_key|tojson }},
+        {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
+      );
+      realtimeClient.realtime.setAuth(tokenData.access_token);
+      realtimeChannel = realtimeClient.channel('minto-trip-chat-' + {{ trip.id|tojson }})
+        .on('postgres_changes', {
+          event:'INSERT', schema:'public', table:'trip_chat_messages',
+          filter:'trip_id=eq.' + {{ trip.id|tojson }}
+        }, () => {
+          if (document.visibilityState === 'visible') loadMessages(false, true);
+        })
+        .subscribe((state) => {
+          realtimeConnected = state === 'SUBSCRIBED';
+          setChatFallbackInterval();
+          if (realtimeConnected && document.visibilityState === 'visible') loadMessages(false, true);
+        });
+    } catch (_) {
+      realtimeConnected = false;
+      setChatFallbackInterval();
+      // Keep the existing authenticated incremental polling as a fallback.
+    }
+  }
+
   loadMessages();
-  window.setInterval(() => loadMessages(false, true), 12000);
+  setChatFallbackInterval();
+  connectChatRealtime();
+  window.addEventListener('focus', () => {
+    if (document.visibilityState === 'visible') loadMessages(false, true);
+  });
+  window.addEventListener('pagehide', () => {
+    if (realtimeClient && realtimeChannel) {
+      realtimeClient.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
+  });
 })();
 </script>
 {% endblock %}
