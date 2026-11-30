@@ -2156,10 +2156,22 @@ def update_browser_push_notifications():
             client.table("trip_chat_push_subscriptions").upsert(
                 subscription_row, on_conflict="endpoint"
             ).execute()
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, KeyError):
             return jsonify(ok=False, error="Choose a valid device time zone."), 400
         except Exception:
             app.logger.exception("Could not enable all browser notifications for user %s", user_id)
+            # Best-effort rollback keeps a partially completed opt-in from
+            # silently enabling only one notification category.
+            try:
+                client.table("profiles").upsert({
+                    "id": user_id,
+                    "daily_expense_notifications_enabled": False,
+                    "trip_chat_notifications_enabled": False,
+                }).execute()
+                client.table("daily_expense_push_subscriptions").delete().eq("user_id", user_id).execute()
+                client.table("trip_chat_push_subscriptions").delete().eq("user_id", user_id).execute()
+            except Exception:
+                app.logger.exception("Browser notification opt-in rollback failed for user %s", user_id)
             return jsonify(ok=False, error="Could not save browser notification settings. Confirm both push migrations are installed and retry."), 503
         return jsonify(ok=True, enabled=True)
 
