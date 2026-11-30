@@ -165,7 +165,7 @@ LEGACY_PROFILE_EMOJI_MAP = {
 # Trip mode by default instead of leaking personal finances onto a screen
 # that's being shared around a group.
 TRIP_MODE_ENDPOINTS = {
-    "trips", "trip_detail", "trip_home", "trip_chat", "trip_chat_api", "friends", "update_trip", "add_trip_friends", "remove_trip_friend",
+    "trips", "trip_detail", "trip_home", "trip_chat", "trip_chat_api", "chat_hub", "trip_chat_unread_counts", "friends", "update_trip", "add_trip_friends", "remove_trip_friend",
     "add_trip_expense", "edit_trip_expense", "delete_trip_expense", "link_trip_expense_to_personal", "delete_trip",
     "add_trip_settlement", "add_trip_advance", "update_trip_settlement_status", "update_trip_status", "set_mode",
     "accept_trip_expense_share", "reject_trip_expense_share", "reassign_rejected_trip_share",
@@ -5817,12 +5817,63 @@ def trip_detail(trip_id):
 
 
 
+@app.route("/chats")
+@login_required
+def chat_hub():
+    """Show every trip conversation the signed-in user is allowed to access."""
+    client = get_user_client()
+    user_id = session["user_id"]
+    admin = _admin_client()
+    owned = admin.table("trips").select("*").eq("user_id", user_id).execute().data or []
+    memberships = admin.table("trip_members").select("trip_id").eq(
+        "user_id", user_id
+    ).eq("active", True).execute().data or []
+    trip_ids = {int(row["id"]) for row in owned if row.get("id") is not None}
+    trip_ids.update(int(row["trip_id"]) for row in memberships if row.get("trip_id") is not None)
+    trips_by_id = {int(row["id"]): row for row in owned if row.get("id") is not None}
+    missing_ids = trip_ids - set(trips_by_id)
+    if missing_ids:
+        member_trips = admin.table("trips").select("*").in_("id", list(missing_ids)).execute().data or []
+        trips_by_id.update({int(row["id"]): row for row in member_trips if row.get("id") is not None})
+    conversations = []
+    for trip in trips_by_id.values():
+        if not _can_access_trip_chat(client, trip, user_id):
+            continue
+        conversations.append({
+            "trip": trip,
+            "unread_count": _trip_chat_unread_count(client, trip["id"], user_id),
+        })
+    conversations.sort(key=lambda item: (
+        0 if item["trip"].get("status") == "active" else 1,
+        (item["trip"].get("name") or "").casefold(),
+    ))
+    return render_template("chat_hub.html", conversations=conversations)
+
+
+@app.route("/api/trip-chat/unread-counts")
+@login_required
+def trip_chat_unread_counts():
+    """Return per-conversation unread totals only; never return message bodies."""
+    admin = _admin_client()
+    user_id = session["user_id"]
+    owned = admin.table("trips").select("id").eq("user_id", user_id).execute().data or []
+    memberships = admin.table("trip_members").select("trip_id").eq(
+        "user_id", user_id
+    ).eq("active", True).execute().data or []
+    trip_ids = {int(row["id"]) for row in owned if row.get("id") is not None}
+    trip_ids.update(int(row["trip_id"]) for row in memberships if row.get("trip_id") is not None)
+    counts = {}
+    for trip_id in trip_ids:
+        trip = get_trip_or_none(get_user_client(), user_id, trip_id)
+        if trip and _can_access_trip_chat(get_user_client(), trip, user_id):
+            counts[str(trip_id)] = _trip_chat_unread_count(get_user_client(), trip_id, user_id)
+    return jsonify(counts=counts, total=sum(counts.values()))
+
+
 @app.route("/trips/<int:trip_id>/chat")
 @login_required
 def trip_chat(trip_id):
     """Render a trip chat only for a current, authorized trip member."""
-    if session.get("mode") != "trip":
-        return redirect(url_for("trip_home"))
     client = get_user_client()
     user_id = session["user_id"]
     trip = get_trip_or_none(client, user_id, trip_id)
@@ -5968,8 +6019,6 @@ def _send_trip_chat_push(trip_id, sender_user_id, trip, sender_name, body):
 @app.route("/api/trips/<int:trip_id>/chat", methods=["GET", "POST"])
 @login_required
 def trip_chat_api(trip_id):
-    if session.get("mode") != "trip":
-        return jsonify({"error": "Switch to Trip Mode to use trip chat."}), 403
     client = get_user_client()
     user_id = session["user_id"]
     trip = get_trip_or_none(client, user_id, trip_id)
