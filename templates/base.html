@@ -2146,6 +2146,7 @@
   <div class="nav-right">
 
     {% if session.get('user_id') %}
+    <a class="nav-link {{ 'active' if request.endpoint in ['chat_hub', 'trip_chat'] else '' }}" href="{{ url_for('chat_hub') }}">Chat</a>
 
     <!-- Trip mode is a separate context, not just another page: turning it
          on hides the rest of the app (see keep_trip_mode_trip_only in
