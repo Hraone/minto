@@ -48,6 +48,7 @@
   const input = document.getElementById('dm-input');
   const send = document.getElementById('dm-send');
   const seen = new Set();
+  let loading = false;
 
   function render(row) {
     const id = String(row.id);
@@ -72,20 +73,26 @@
   }
 
   async function load() {
+    if (loading) return;
+    loading = true;
+    const wasNearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 80;
     try {
       const response = await fetch(api, {credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load messages.');
       data.messages.forEach(render);
-      if (!seen.size) {
+      if (!seen.size && !document.getElementById('dm-empty')) {
         const empty = document.createElement('div');
+        empty.id = 'dm-empty';
         empty.className = 'dm-status';
         empty.textContent = 'No messages yet. Say hello!';
         history.appendChild(empty);
       }
-      history.scrollTop = history.scrollHeight;
+      if (wasNearBottom || !seen.size) history.scrollTop = history.scrollHeight;
       await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'mark_read'})});
+      status.textContent = '';
     } catch (error) { status.textContent = error.message || 'Could not load messages.'; }
+    finally { loading = false; }
   }
 
   form.addEventListener('submit', async event => {
