@@ -242,7 +242,7 @@ def register_admin_routes(app, login_required, admin_required, admin_client):
                     payload = json.dumps({
                         "title": title,
                         "body": message,
-                        "url": "/",
+                        "url": "/?minto_open=notifications",
                         "tag": "minto-admin-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S"),
                     })
                     sent = 0
