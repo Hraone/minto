@@ -259,36 +259,65 @@
   </details>
 
   <details class="nw-card nw-collapsible nw-danger-card">
-    <summary><h3>Soft-delete my personal data</h3></summary>
+    <summary><h3>Delete personal finance data</h3></summary>
     <div class="nw-collapsible-content">
-      <p>This clears your personal financial records, recurring items and payments, budgets, custom categories, reports, Net Worth entries and snapshots, notification records, feedback, and wishlists from active Minto screens. A private recovery archive is kept so you can restore the data later.</p>
-      <p>Your login, Net Worth password, profile and display preferences, and shared trip or chat records stay in place. Shared records can involve other people.</p>
-
+      <p>This soft-deletes your transactions, sources, recurring income and expenses, budgets, card loans, custom categories, reports, and personal notification records. Your manual Net Worth assets, liabilities, and saved snapshots are kept. A private recovery copy is available.</p>
+      <p>Your login, Net Worth password, profile/display preferences, and shared trip or chat records stay in place.</p>
       {% if not soft_delete_ready %}
-      <p class="nw-note">The one-time personal-data recovery database update must be applied before this option is available.</p>
+      <p class="nw-note">Apply the one-time personal-data recovery database update before using these options.</p>
       {% else %}
-      {% if latest_data_archive %}
+      {% if latest_finance_archive %}
       <div class="nw-card" style="margin:14px 0;padding:14px;">
-        <strong>Recovery copy available</strong>
-        <p class="nw-note">A soft-deleted data set from {{ latest_data_archive.deleted_at }} can be restored. If you have added new data since then, it will first be saved as another recovery copy.</p>
+        <strong>Personal finance recovery copy available</strong>
+        <p class="nw-note">Created {{ latest_finance_archive.deleted_at }}. Any current finance data will be archived before restoring it.</p>
         <form method="post" class="nw-form" style="margin-top:12px;">
-          <input type="hidden" name="action" value="restore-soft-deleted-data">
-          <label class="nw-confirm-label" for="restore-net-worth-password">Net Worth password</label>
-          <input id="restore-net-worth-password" type="password" name="net_worth_password" autocomplete="current-password" required>
-          <label class="nw-confirm-label" for="restore-confirm-phrase">Type RESTORE MY DATA</label>
-          <input id="restore-confirm-phrase" name="confirm_phrase" autocomplete="off" required>
-          <button type="submit" class="nw-danger-button">Restore my data</button>
+          <input type="hidden" name="action" value="restore-personal-finance">
+          <label class="nw-confirm-label" for="restore-finance-password">Net Worth password</label>
+          <input id="restore-finance-password" type="password" name="net_worth_password" autocomplete="current-password" required>
+          <label class="nw-confirm-label" for="restore-finance-phrase">Type RESTORE PERSONAL FINANCE</label>
+          <input id="restore-finance-phrase" name="confirm_phrase" autocomplete="off" required>
+          <button type="submit" class="nw-danger-button">Restore personal finance data</button>
         </form>
       </div>
       {% endif %}
-
       <form method="post" class="nw-form" style="margin-top:14px;">
-        <input type="hidden" name="action" value="soft-delete-personal-data">
+        <input type="hidden" name="action" value="soft-delete-personal-finance">
+        <label class="nw-confirm-label" for="clear-finance-password">Confirm with your Net Worth password</label>
+        <input id="clear-finance-password" type="password" name="net_worth_password" autocomplete="current-password" required>
+        <label class="nw-confirm-label" for="clear-finance-phrase">Type DELETE PERSONAL FINANCE</label>
+        <input id="clear-finance-phrase" name="confirm_phrase" autocomplete="off" required>
+        <button type="submit" class="nw-danger-button">Delete personal finance data</button>
+      </form>
+      {% endif %}
+    </div>
+  </details>
+
+  <details class="nw-card nw-collapsible nw-danger-card">
+    <summary><h3>Delete Net Worth data</h3></summary>
+    <div class="nw-collapsible-content">
+      <p>This soft-deletes manually added assets and liabilities and saved Net Worth snapshots. Your transactions and accounts remain, so current wealth calculated from your personal finance data will still appear. Your Net Worth password is kept.</p>
+      {% if soft_delete_ready %}
+      {% if latest_net_worth_archive %}
+      <div class="nw-card" style="margin:14px 0;padding:14px;">
+        <strong>Net Worth recovery copy available</strong>
+        <p class="nw-note">Created {{ latest_net_worth_archive.deleted_at }}. Any current Net Worth entries will be archived before restoring it.</p>
+        <form method="post" class="nw-form" style="margin-top:12px;">
+          <input type="hidden" name="action" value="restore-net-worth">
+          <label class="nw-confirm-label" for="restore-net-worth-password">Net Worth password</label>
+          <input id="restore-net-worth-password" type="password" name="net_worth_password" autocomplete="current-password" required>
+          <label class="nw-confirm-label" for="restore-net-worth-phrase">Type RESTORE NET WORTH</label>
+          <input id="restore-net-worth-phrase" name="confirm_phrase" autocomplete="off" required>
+          <button type="submit" class="nw-danger-button">Restore Net Worth data</button>
+        </form>
+      </div>
+      {% endif %}
+      <form method="post" class="nw-form" style="margin-top:14px;">
+        <input type="hidden" name="action" value="soft-delete-net-worth">
         <label class="nw-confirm-label" for="clear-net-worth-password">Confirm with your Net Worth password</label>
         <input id="clear-net-worth-password" type="password" name="net_worth_password" autocomplete="current-password" required>
-        <label class="nw-confirm-label" for="clear-confirm-phrase">Type DELETE MY DATA</label>
-        <input id="clear-confirm-phrase" name="confirm_phrase" autocomplete="off" required>
-        <button type="submit" class="nw-danger-button">Soft-delete my personal data</button>
+        <label class="nw-confirm-label" for="clear-net-worth-phrase">Type DELETE NET WORTH</label>
+        <input id="clear-net-worth-phrase" name="confirm_phrase" autocomplete="off" required>
+        <button type="submit" class="nw-danger-button">Delete Net Worth data</button>
       </form>
       {% endif %}
     </div>
