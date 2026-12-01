@@ -978,11 +978,12 @@ def get_credit_card_forecasts(credit_cards, all_txns, today=None, cc_loans=None)
     return forecasts
 
 
-def get_upcoming_commitments(client, user_id, credit_card_forecasts, horizon_days=31):
+def get_upcoming_commitments(client, user_id, credit_card_forecasts, horizon_days=31, fixed_items_by_month=None):
     """Return currently expected payments due within the next horizon."""
     today = datetime.now(APP_TZ).date()
     cutoff = today + timedelta(days=horizon_days)
     commitments = []
+    fixed_items_by_month = fixed_items_by_month or {}
 
     for card in credit_card_forecasts:
         due = card.get("due_date")
@@ -1006,10 +1007,15 @@ def get_upcoming_commitments(client, user_id, credit_card_forecasts, horizon_day
         month_anchor = (month_anchor.replace(day=28) + timedelta(days=4)).replace(day=1)
 
     for month_anchor in month_anchors:
-        try:
-            fixed = get_fixed_expenses_for_month(client, user_id, month_anchor.year, month_anchor.month)
-        except Exception:
-            fixed = []
+        month_key = (month_anchor.year, month_anchor.month)
+        fixed = fixed_items_by_month.get(month_key)
+        if fixed is None:
+            try:
+                fixed = get_fixed_expenses_for_month(
+                    client, user_id, month_anchor.year, month_anchor.month
+                )
+            except Exception:
+                fixed = []
         for item in fixed:
             due = item.get("due_date")
             if isinstance(due, datetime):
@@ -3867,21 +3873,27 @@ def lock_net_worth():
     return redirect(url_for("dashboard"))
 
 
-def get_lending_summary(client, user_id):
-    """All-time per-person lending ledger (category='lending' only, not
-    period-scoped): positive amount = they still owe you, negative = you've
-    somehow taken in more than you gave out (rare, but shown honestly rather
-    than hidden). Also returns every counterparty name ever used, settled or
-    not, so the entry form can offer a pick-list and prevent spelling drift
-    (e.g. "Rohan" vs "Rohan K") from splitting one person into two ledgers."""
-    rows = (
-        client.table("transactions")
-        .select("counterparty, amount, direction")
-        .eq("user_id", user_id)
-        .eq("category", "lending")
-        .execute()
-        .data
-    )
+def get_lending_summary(client, user_id, transaction_rows=None):
+    """Return all-time per-person lending balances and known counterparties.
+
+    Pass preloaded transaction rows to avoid a second history query when the
+    caller already has the full transaction set.
+    """
+    if transaction_rows is None:
+        rows = (
+            client.table("transactions")
+            .select("counterparty, amount, direction")
+            .eq("user_id", user_id)
+            .eq("category", "lending")
+            .execute()
+            .data
+        )
+    else:
+        rows = (
+            row for row in transaction_rows
+            if row.get("category") == "lending"
+        )
+
     lent_by_person = defaultdict(float)
     for t in rows:
         if not t.get("amount"):
@@ -5827,27 +5839,15 @@ def chat_hub():
     """Show every trip conversation the signed-in user is allowed to access."""
     client = get_user_client()
     user_id = session["user_id"]
-    admin = _admin_client()
-    owned = admin.table("trips").select("*").eq("user_id", user_id).execute().data or []
-    memberships = admin.table("trip_members").select("trip_id").eq(
-        "user_id", user_id
-    ).eq("active", True).execute().data or []
-    trip_ids = {int(row["id"]) for row in owned if row.get("id") is not None}
-    trip_ids.update(int(row["trip_id"]) for row in memberships if row.get("trip_id") is not None)
-    trips_by_id = {int(row["id"]): row for row in owned if row.get("id") is not None}
-    missing_ids = trip_ids - set(trips_by_id)
-    if missing_ids:
-        member_trips = admin.table("trips").select("*").in_("id", list(missing_ids)).execute().data or []
-        trips_by_id.update({int(row["id"]): row for row in member_trips if row.get("id") is not None})
-    # Load the latest activity for all accessible trip chats in one query.
-    # This avoids an additional message-history lookup for every conversation.
-    accessible_trips = [
-        trip for trip in trips_by_id.values()
-        if _can_access_trip_chat(client, trip, user_id)
-    ]
-    trip_ids = [int(trip["id"]) for trip in accessible_trips]
+    accessible_trips = get_accessible_trip_rows(
+        client, user_id, "id, name, status, created_at"
+    )
+    # Load activity/read markers in batches. Access is already constrained by
+    # owned trips and active memberships in get_accessible_trip_rows().
+    trip_ids = [int(trip["id"]) for trip in accessible_trips if trip.get("id") is not None]
     latest_trip_activity = {}
     trip_reads = {}
+    trip_reads_loaded = False
     if trip_ids:
         try:
             latest_rows = (
@@ -5869,6 +5869,7 @@ def chat_hub():
                 .execute().data or []
             )
             trip_reads = {int(row["trip_id"]): row.get("last_read_at") for row in read_rows}
+            trip_reads_loaded = True
         except Exception:
             app.logger.exception("Could not load chat hub activity in bulk")
 
@@ -5878,7 +5879,13 @@ def chat_hub():
         conversations.append({
             "trip": trip,
             "latest_activity": latest_trip_activity.get(trip_id) or "",
-            "unread_count": _trip_chat_unread_count(client, trip_id, user_id),
+            "unread_count": _trip_chat_unread_count(
+                client,
+                trip_id,
+                user_id,
+                trip_reads.get(trip_id),
+                read_marker_loaded=trip_reads_loaded,
+            ),
             "archived": str(trip.get("status") or "").strip().casefold() in {"completed", "complete"},
         })
     active_conversations = sorted(
@@ -6077,20 +6084,44 @@ def direct_friend_chat_api(username):
 @login_required
 def trip_chat_unread_counts():
     """Return per-conversation unread totals only; never return message bodies."""
-    admin = _admin_client()
     user_id = session["user_id"]
-    owned = admin.table("trips").select("id").eq("user_id", user_id).execute().data or []
-    memberships = admin.table("trip_members").select("trip_id").eq(
-        "user_id", user_id
-    ).eq("active", True).execute().data or []
-    trip_ids = {int(row["id"]) for row in owned if row.get("id") is not None}
-    trip_ids.update(int(row["trip_id"]) for row in memberships if row.get("trip_id") is not None)
     client = get_user_client()
+    accessible_trips = get_accessible_trip_rows(client, user_id, "id")
+    trip_ids = sorted(int(row["id"]) for row in accessible_trips if row.get("id") is not None)
+    if not trip_ids:
+        return jsonify(counts={}, total=0)
+
+    last_read_by_trip = {}
+    read_marker_loaded = False
+    try:
+        read_rows = (
+            client.table("trip_chat_reads")
+            .select("trip_id,last_read_at")
+            .eq("user_id", user_id)
+            .in_("trip_id", trip_ids)
+            .execute()
+            .data
+            or []
+        )
+        last_read_by_trip = {
+            int(row["trip_id"]): row.get("last_read_at")
+            for row in read_rows
+            if row.get("trip_id") is not None
+        }
+        read_marker_loaded = True
+    except Exception:
+        # Preserve the per-trip fallback if this migration is unavailable.
+        app.logger.exception("Could not load trip chat read markers in bulk")
+
     counts = {}
     for trip_id in trip_ids:
-        trip = get_trip_or_none(client, user_id, trip_id)
-        if trip and _can_access_trip_chat(client, trip, user_id):
-            counts[str(trip_id)] = _trip_chat_unread_count(client, trip_id, user_id)
+        counts[str(trip_id)] = _trip_chat_unread_count(
+            client,
+            trip_id,
+            user_id,
+            last_read_by_trip.get(trip_id),
+            read_marker_loaded=read_marker_loaded,
+        )
     return jsonify(counts=counts, total=sum(counts.values()))
 
 
@@ -6132,20 +6163,23 @@ def _can_access_trip_chat(client, trip, user_id):
     return bool(rows)
 
 
-def _trip_chat_unread_count(client, trip_id, user_id):
+def _trip_chat_unread_count(
+    client, trip_id, user_id, last_read_at=None, *, read_marker_loaded=False
+):
     """Return the current user's unread count without loading chat history."""
     try:
-        read_rows = (
-            client.table("trip_chat_reads")
-            .select("last_read_at")
-            .eq("trip_id", trip_id)
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-            .data
-            or []
-        )
-        last_read_at = read_rows[0].get("last_read_at") if read_rows else None
+        if not read_marker_loaded:
+            read_rows = (
+                client.table("trip_chat_reads")
+                .select("last_read_at")
+                .eq("trip_id", trip_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            last_read_at = read_rows[0].get("last_read_at") if read_rows else None
         unread_query = (
             client.table("trip_chat_messages")
             .select("id", count="exact")
@@ -6603,7 +6637,7 @@ def compute_source_balances(client, user_id):
 
     all_txns = (
         client.table("transactions")
-        .select("source_id, amount, direction, category, transaction_date, is_previous_card_bill, affects_source_balance, trip_expense_share_id, trip_share_status")
+        .select("source_id, amount, direction, category, counterparty, transaction_date, is_previous_card_bill, affects_source_balance, trip_expense_share_id, trip_share_status")
         .eq("user_id", user_id)
         .execute()
         .data
@@ -8095,7 +8129,22 @@ def dashboard():
 
     stage_started = time.perf_counter()
     try:
-        upcoming_commitments = get_upcoming_commitments(client, user_id, card_forecasts)
+        fixed_expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
+    except Exception:
+        # An extra on this page: if its tables are missing or unreachable, the
+        # Overview should still open instead of showing an error page.
+        app.logger.exception("Fixed expenses could not be loaded for the Overview")
+        fixed_expenses = []
+    log_dashboard_stage("fixed_expenses_query", stage_started)
+
+    stage_started = time.perf_counter()
+    try:
+        upcoming_commitments = get_upcoming_commitments(
+            client,
+            user_id,
+            card_forecasts,
+            fixed_items_by_month={(today.year, today.month): fixed_expenses},
+        )
     except Exception:
         app.logger.exception("Upcoming commitments could not be loaded")
         upcoming_commitments = []
@@ -8121,15 +8170,6 @@ def dashboard():
         upcoming_commitments, today + timedelta(days=31)
     )
 
-    stage_started = time.perf_counter()
-    try:
-        fixed_expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
-    except Exception:
-        # An extra on this page: if its tables are missing or unreachable, the
-        # Overview should still open instead of showing an error page.
-        app.logger.exception("Fixed expenses could not be loaded for the Overview")
-        fixed_expenses = []
-    log_dashboard_stage("fixed_expenses_query", stage_started)
     fixed_total = sum(
         float(x["amount"] or 0) for x in fixed_expenses
         if not x["paid"] and (x.get("kind") or "expense") == "expense"
@@ -8265,7 +8305,7 @@ def dashboard():
     # the period tabs. Only people with a nonzero balance are shown; fully
     # repaid loans (out - in == 0) drop off automatically.
     stage_started = time.perf_counter()
-    _, outstanding_loans = get_lending_summary(client, user_id)
+    _, outstanding_loans = get_lending_summary(client, user_id, all_txns)
     log_dashboard_stage("lending_summary", stage_started)
 
     stage_started = time.perf_counter()
