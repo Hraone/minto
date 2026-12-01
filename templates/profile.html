@@ -1449,12 +1449,461 @@
     .profile-page .profile-preferences-compact .profile-theme-current { font-size: 10px; }
   }
 
+
+  /* Profile page refresh: clearer sections, tighter spacing, and responsive controls. */
+  .profile-page {
+    display: grid;
+    gap: 12px;
+    max-width: 1120px;
+    padding: 22px 20px 44px;
+  }
+
+  .profile-page > .profile-card {
+    min-width: 0;
+    margin: 0;
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .profile-page > .profile-hero-card {
+    padding: 20px;
+  }
+
+  .profile-page-heading {
+    margin: 0 0 14px;
+  }
+
+  .profile-page-heading .profile-page-title {
+    margin: 0;
+    font-size: 26px !important;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+  }
+
+  .profile-page-heading > p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .profile-page .profile-identity-layout {
+    padding: 16px;
+    border-radius: 14px;
+    gap: 16px;
+  }
+
+  .profile-page .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+  }
+
+  .profile-page .profile-stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+
+  .profile-page .profile-stat strong {
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .profile-page .profile-stat span {
+    font-size: 12px;
+  }
+
+  .profile-page .profile-preferences-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .profile-page .profile-section-heading {
+    margin: 0 0 8px;
+  }
+
+  .profile-page .profile-section-heading h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.35;
+    font-weight: 750;
+  }
+
+  .profile-page .profile-section-heading p {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .profile-page .profile-preferences-compact > .profile-section-heading {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 15px 18px 2px;
+  }
+
+  .profile-page .profile-preferences-compact .profile-setting-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    justify-content: initial;
+    gap: 6px 10px;
+    min-width: 0;
+    min-height: 76px;
+    padding: 12px 18px;
+    text-align: left;
+  }
+
+  .profile-page .profile-preferences-compact .profile-setting-row:first-child {
+    padding-left: 18px;
+  }
+
+  .profile-page .profile-preferences-compact .profile-setting-row + .profile-setting-row {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .profile-page .profile-preferences-compact .profile-setting-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-content: flex-start;
+    min-height: 0;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .profile-page .profile-preferences-compact .theme-toggle-wrap,
+  .profile-page .profile-preferences-compact .style-control {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .profile-page .profile-preferences-compact .profile-setting-value {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    font-size: 12px;
+  }
+
+  .profile-page .profile-preferences-compact #profile-theme-current {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .profile-page .profile-notifications-card {
+    padding: 17px 20px;
+  }
+
+  .profile-page .profile-notifications-card > .profile-section-heading {
+    margin-bottom: 4px;
+  }
+
+  .profile-page .profile-notification-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    min-width: 0;
+    padding: 13px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .profile-page .profile-notification-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .profile-page .profile-notification-copy h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.35;
+    font-weight: 700;
+  }
+
+  .profile-page .profile-notification-copy p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .profile-page .profile-notification-copy .profile-notification-status {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+
+  .profile-page .profile-notification-copy .profile-notification-note {
+    font-size: 11px;
+  }
+
+  .profile-page .profile-notification-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .profile-page .profile-beta-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: .04em;
+  }
+
+  .profile-page .profile-notification-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .profile-page .profile-notification-toggle input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--theme-accent, var(--positive));
+  }
+
+  .profile-page .profile-notification-preview {
+    min-height: 32px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  .profile-page .profile-security-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .profile-page .profile-security-card h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .profile-page .profile-security-card p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .profile-page .profile-links-card .profile-section-heading {
+    margin-bottom: 12px;
+  }
+
+  .profile-page .profile-links {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    text-align: left;
+  }
+
+  .profile-page .profile-links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 1.35;
+    font-weight: 650;
+    white-space: normal;
+  }
+
+  .profile-page .profile-links a + a::before {
+    display: none;
+    content: none;
+  }
+
+  .profile-page .profile-links a:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-alt);
+    color: var(--text);
+  }
+
+  .profile-page .profile-links a[href*="logout"] {
+    color: var(--negative);
+  }
+
+  @media (max-width: 760px) {
+    .profile-page .profile-identity-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-page .profile-identity-meta {
+      grid-template-columns: minmax(0, 1fr) auto;
+      min-width: 0;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    .profile-page .profile-links {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    .profile-page {
+      gap: 10px;
+      padding: 16px 12px 36px;
+    }
+
+    .profile-page > .profile-card,
+    .profile-page > .profile-hero-card {
+      padding: 15px;
+      border-radius: 14px;
+    }
+
+    .profile-page-heading {
+      margin-bottom: 11px;
+    }
+
+    .profile-page-heading .profile-page-title {
+      font-size: 23px !important;
+    }
+
+    .profile-page .profile-identity-layout {
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .profile-page .profile-stats {
+      gap: 6px;
+    }
+
+    .profile-page .profile-stat {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 54px;
+      padding: 8px 4px;
+    }
+
+    .profile-page .profile-stat strong {
+      font-size: 16px;
+    }
+
+    .profile-page .profile-stat span {
+      font-size: 10px;
+    }
+
+    .profile-page .profile-preferences-compact {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .profile-page .profile-preferences-compact > .profile-section-heading {
+      padding: 14px 14px 4px;
+    }
+
+    .profile-page .profile-preferences-compact .profile-setting-row,
+    .profile-page .profile-preferences-compact .profile-setting-row:first-child {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      min-height: 66px;
+      padding: 10px 14px;
+      border-left: 0;
+    }
+
+    .profile-page .profile-preferences-compact .profile-setting-row + .profile-setting-row {
+      border-top: 1px solid var(--border);
+    }
+
+    .profile-page .profile-preferences-compact .profile-setting-name {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      min-height: 0;
+    }
+
+    .profile-page .profile-notifications-card {
+      padding: 15px;
+    }
+
+    .profile-page .profile-notification-row {
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 0;
+    }
+
+    .profile-page .profile-notification-toggle {
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .profile-page .profile-notification-copy p {
+      font-size: 11.5px;
+    }
+
+    .profile-page .profile-security-card {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .profile-page .profile-links-card {
+      padding: 15px;
+    }
+
+    .profile-page .profile-links {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .profile-page .profile-links a {
+      min-height: 42px;
+      padding: 8px;
+      font-size: 11px;
+    }
+  }
+
 </style>
 
 <div class="profile-page">
 
-  <div class="profile-card">
-    <h1 class="profile-page-title" style="margin:0 0 12px;font-size:28px;font-weight:800;letter-spacing:-.6px;">Profile</h1>
+  <section class="profile-card profile-hero-card">
+    <div class="profile-page-heading">
+      <h1 class="profile-page-title">Profile</h1>
+      <p>Manage your account, preferences and security.</p>
+    </div>
     <div class="profile-identity-layout">
       <div class="profile-identity-main">
         <div class="profile-avatar-edit-group">
@@ -1522,8 +1971,25 @@
         </section>
       </div>
     </dialog>
+  </section>
 
-    <div class="profile-card profile-preferences-compact" aria-label="Preferences">
+  <div class="profile-stats" aria-label="Account activity">
+    <div class="profile-stat">
+      <strong>{{ accounts if accounts is not none else '-' }}</strong>
+      <span>Accounts</span>
+    </div>
+    <div class="profile-stat">
+      <strong>{{ transactions if transactions is not none else '-' }}</strong>
+      <span>Transactions</span>
+    </div>
+    <div class="profile-stat">
+      <strong>{{ trips if trips is not none else '-' }}</strong>
+      <span>Trips</span>
+    </div>
+  </div>
+
+  <section class="profile-card profile-preferences-compact" aria-label="Preferences">
+      <div class="profile-section-heading"><h2>Preferences</h2><p>Personalize how Minto looks and feels.</p></div>
       <div class="profile-setting-row">
         <span class="profile-setting-name">Appearance</span>
         <div class="theme-toggle-wrap" aria-label="Appearance preference">
@@ -1551,84 +2017,64 @@
         </button>
       </div>
       <p id="style-save-status" class="preference-status" role="status" aria-live="polite" hidden></p>
+  </section>
+  <section class="profile-card profile-notifications-card" aria-labelledby="profile-notifications-title">
+    <div class="profile-section-heading">
+      <h2 id="profile-notifications-title">Notifications</h2>
+      <p>Choose which updates Minto can send to this device.</p>
     </div>
 
-    <div class="profile-card" id="browser-push-notification-settings">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1 1 220px;">
-          <h2 style="margin:0;font-size:16px;font-weight:750;">All Minto browser notifications</h2>
-          <p style="margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;">Receive Minto inbox alerts, daily expense summaries and Trip Chat messages on this device, even when Minto is closed.</p>
-          <p id="browser-push-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'All browser notifications are enabled.' if browser_push_enabled else 'Browser notifications are currently off.' }}</p>
+    <div class="profile-notification-row" id="browser-push-notification-settings">
+      <div class="profile-notification-copy">
+        <h3>All Minto notifications</h3>
+        <p>Inbox alerts, daily expense summaries and Trip Chat messages—even when Minto is closed.</p>
+        <p id="browser-push-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'All browser notifications are enabled.' if browser_push_enabled else 'Browser notifications are currently off.' }}</p>
+        {% if not vapid_public_key %}<p class="profile-notification-note">Push notifications are not configured on the server yet.</p>{% endif %}
+      </div>
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="browser-push-toggle" {% if browser_push_enabled %}checked{% endif %}>
+        <span>Enable all</span>
+      </label>
+    </div>
+
+    <div class="profile-notification-row" id="daily-expense-notification-settings">
+      <div class="profile-notification-copy">
+        <div class="profile-notification-title">
+          <h3>Daily expense summary</h3>
+          <span class="profile-beta-badge">BETA</span>
         </div>
-        <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-          <input type="checkbox" id="browser-push-toggle" {% if browser_push_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
-          <span>Enable all</span>
-        </label>
+        <p>Get yesterday's spending summary every midnight.</p>
+        <button type="button" class="section-action profile-notification-preview" id="daily-expense-show-example">Show example</button>
+        <p class="profile-notification-note">Preview uses sample data. Your daily notification will use your actual expenses.</p>
+        <p id="daily-expense-notification-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'Notifications enabled on this account.' if daily_expense_notifications_enabled else 'Notifications are currently off.' }}</p>
+        {% if not vapid_public_key %}<p class="profile-notification-note">Push notifications are not configured on the server yet.</p>{% endif %}
       </div>
-      {% if not vapid_public_key %}
-      <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">Push notifications are not configured on the server yet.</p>
-      {% endif %}
-    </div>
-
-    <div class="profile-card" id="daily-expense-notification-settings">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1 1 220px;">
-          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px;">
-            <h2 style="margin:0;font-size:16px;font-weight:750;">Daily expense summary</h2>
-            <span style="display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #d94b4b;border-radius:5px;color:#ef6464;font-size:10px;font-weight:800;letter-spacing:.05em;">BETA</span>
-          </div>
-          <p style="margin:0;color:var(--muted);font-size:13px;line-height:1.5;">Get yesterday's spending summary every midnight.</p>
-          <button type="button" class="section-action" id="daily-expense-show-example" style="margin-top:10px;">Show example</button>
-          <p style="margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.4;">Preview uses sample data. Your daily notification will use your actual expenses.</p>
-          <p id="daily-expense-notification-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'Notifications enabled on this account.' if daily_expense_notifications_enabled else 'Notifications are currently off.' }}</p>
-        </div>
-        <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-          <input type="checkbox" id="daily-expense-notification-toggle" {% if daily_expense_notifications_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
-          <span>Enable</span>
-        </label>
-      </div>
-      {% if not vapid_public_key %}
-      <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">Push notifications are not configured on the server yet.</p>
-      {% endif %}
-    </div>
-
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
-      <div style="min-width:0;">
-        <h2 style="margin:0;font-size:16px;font-weight:750;">Trip Chat messages</h2>
-        <p style="margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;">Get a push notification when another trip member sends a message. Tap it to open that trip's chat.</p>
-        <p id="trip-chat-notification-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'Trip Chat notifications are enabled.' if trip_chat_notifications_enabled else 'Trip Chat notifications are off.' }}</p>
-      </div>
-      <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-        <input type="checkbox" id="trip-chat-notification-toggle" {% if trip_chat_notifications_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="daily-expense-notification-toggle" {% if daily_expense_notifications_enabled %}checked{% endif %}>
         <span>Enable</span>
       </label>
     </div>
-    <div class="profile-card-footer">
-      <p>Your profile details and preferences help personalize your Minto experience.</p>
-      <button type="button" class="section-action" data-open-profile-modal="password-modal">Reset password</button>
+
+    <div class="profile-notification-row" id="trip-chat-notification-settings">
+      <div class="profile-notification-copy">
+        <h3>Trip Chat messages</h3>
+        <p>Get a push notification when another trip member sends a message.</p>
+        <p id="trip-chat-notification-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'Trip Chat notifications are enabled.' if trip_chat_notifications_enabled else 'Trip Chat notifications are off.' }}</p>
+      </div>
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="trip-chat-notification-toggle" {% if trip_chat_notifications_enabled %}checked{% endif %}>
+        <span>Enable</span>
+      </label>
     </div>
-  </div>
+  </section>
 
-  <div class="profile-stats">
-    <div class="profile-stat">
-      <strong>{{ accounts if accounts is not none else '-' }}</strong>
-      <span>Accounts</span>
+  <section class="profile-card profile-security-card" aria-labelledby="profile-security-title">
+    <div>
+      <h2 id="profile-security-title">Security</h2>
+      <p>Update your password to keep your account secure.</p>
     </div>
-    <div class="profile-stat">
-      <strong>{{ transactions if transactions is not none else '-' }}</strong>
-      <span>Transactions</span>
-    </div>
-    <div class="profile-stat">
-      <strong>{{ trips if trips is not none else '-' }}</strong>
-      <span>Trips</span>
-    </div>
-  </div>
-
-
-
-
-
-
+    <button type="button" class="section-action" data-open-profile-modal="password-modal">Reset password</button>
+  </section>
 
   <dialog class="profile-modal" id="theme-modal" aria-labelledby="theme-modal-title">
     <div class="profile-modal-head"><div><h2 id="theme-modal-title">Choose a theme</h2><p>Select an accent colour. Your choice applies across Minto.</p></div><button type="button" class="profile-modal-close" data-close-profile-modal onclick="this.closest('dialog').close()" aria-label="Close">×</button></div>
@@ -2020,7 +2466,8 @@
     </form></div>
   </dialog>
 
-  <div class="profile-card">
+  <section class="profile-card profile-links-card">
+    <div class="profile-section-heading"><h2>Shortcuts</h2><p>Quick access to tools and account settings.</p></div>
     <div class="profile-links">
       <a href="{{ url_for('reports') }}">Download a report</a>
       <a href="{{ url_for('budgets') }}">Category budgets</a>
@@ -2037,7 +2484,7 @@
       <a href="{{ url_for('info') }}">Install the app</a>
       <a href="{{ url_for('logout') }}">Log Out</a>
     </div>
-  </div>
+  </section>
 
 </div>
 <script>
