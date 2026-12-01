@@ -5842,12 +5842,10 @@ def chat_hub():
     accessible_trips = get_accessible_trip_rows(
         client, user_id, "id, name, status, created_at"
     )
-    # Load activity/read markers in batches. Access is already constrained by
-    # owned trips and active memberships in get_accessible_trip_rows().
+    # Load latest activity in one query; unread counts use one aggregate RPC
+    # when the migration is installed and a batched Python fallback otherwise.
     trip_ids = [int(trip["id"]) for trip in accessible_trips if trip.get("id") is not None]
     latest_trip_activity = {}
-    trip_reads = {}
-    trip_reads_loaded = False
     if trip_ids:
         try:
             latest_rows = (
@@ -5861,31 +5859,16 @@ def chat_hub():
             )
             for row in latest_rows:
                 latest_trip_activity.setdefault(int(row["trip_id"]), row["created_at"])
-            read_rows = (
-                client.table("trip_chat_reads")
-                .select("trip_id,last_read_at")
-                .eq("user_id", user_id)
-                .in_("trip_id", trip_ids)
-                .execute().data or []
-            )
-            trip_reads = {int(row["trip_id"]): row.get("last_read_at") for row in read_rows}
-            trip_reads_loaded = True
         except Exception:
             app.logger.exception("Could not load chat hub activity in bulk")
-
+    trip_chat_counts = _load_trip_chat_unread_counts(client, user_id, trip_ids)
     conversations = []
     for trip in accessible_trips:
         trip_id = int(trip["id"])
         conversations.append({
             "trip": trip,
             "latest_activity": latest_trip_activity.get(trip_id) or "",
-            "unread_count": _trip_chat_unread_count(
-                client,
-                trip_id,
-                user_id,
-                trip_reads.get(trip_id),
-                read_marker_loaded=trip_reads_loaded,
-            ),
+            "unread_count": trip_chat_counts.get(str(trip_id), 0),
             "archived": str(trip.get("status") or "").strip().casefold() in {"completed", "complete"},
         })
     active_conversations = sorted(
@@ -5936,11 +5919,40 @@ def chat_hub():
     )
 
 
-def _get_direct_chat_friend(username, current_user_id):
-    """Resolve a username to a UUID only on the server and verify accepted friendship."""
+_DIRECT_CHAT_FRIEND_RESOLVER_RPC_AVAILABLE = None
+
+
+def _get_direct_chat_friend(username, current_user_id, client=None):
+    """Resolve a username and verify friendship with one RPC when installed."""
+    global _DIRECT_CHAT_FRIEND_RESOLVER_RPC_AVAILABLE
+
     normalized = (username or "").strip().lower()
     if not re.fullmatch(r"[a-z0-9_]{3,24}", normalized):
         return None
+    user_client = client or get_user_client()
+    if _DIRECT_CHAT_FRIEND_RESOLVER_RPC_AVAILABLE is not False:
+        try:
+            rows = user_client.rpc(
+                "resolve_minto_direct_chat_friend",
+                {"p_username": normalized},
+            ).execute().data or []
+            _DIRECT_CHAT_FRIEND_RESOLVER_RPC_AVAILABLE = True
+            return rows[0] if rows else None
+        except Exception as exc:
+            error_text = str(exc).lower()
+            missing_rpc = (
+                getattr(exc, "code", None) == "PGRST202"
+                or (
+                    "resolve_minto_direct_chat_friend" in error_text
+                    and ("schema cache" in error_text or "could not find the function" in error_text)
+                )
+            )
+            if not missing_rpc:
+                app.logger.exception("Could not resolve direct chat friend")
+                return None
+            _DIRECT_CHAT_FRIEND_RESOLVER_RPC_AVAILABLE = False
+            app.logger.info("Direct chat resolver RPC unavailable; using compatibility lookup")
+
     admin = _admin_client()
     profiles = (
         admin.table("profiles").select("id,username,display_name,profile_emoji")
@@ -5983,11 +5995,11 @@ def direct_friend_chat(username):
 @login_required
 def direct_friend_chat_api(username):
     user_id = str(session["user_id"])
-    friend = _get_direct_chat_friend(username, user_id)
+    client = get_user_client()
+    friend = _get_direct_chat_friend(username, user_id, client)
     if not friend:
         return jsonify({"error": "This person is not an accepted Minto friend."}), 404
     friend_id = str(friend["id"])
-    client = get_user_client()
 
     if request.method == "POST":
         payload = request.get_json(silent=True) or {}
@@ -6080,16 +6092,49 @@ def direct_friend_chat_api(username):
         return jsonify({"error": "Messages could not be loaded. Apply the direct-messaging migration and retry."}), 503
 
 
-@app.route("/api/trip-chat/unread-counts")
-@login_required
-def trip_chat_unread_counts():
-    """Return per-conversation unread totals only; never return message bodies."""
-    user_id = session["user_id"]
-    client = get_user_client()
-    accessible_trips = get_accessible_trip_rows(client, user_id, "id")
-    trip_ids = sorted(int(row["id"]) for row in accessible_trips if row.get("id") is not None)
+_TRIP_CHAT_UNREAD_COUNTS_RPC_AVAILABLE = None
+
+
+def _load_trip_chat_unread_counts(client, user_id, trip_ids=None):
+    """Load unread counts with one RPC, with a batched compatibility fallback."""
+    global _TRIP_CHAT_UNREAD_COUNTS_RPC_AVAILABLE
+
+    if trip_ids is not None:
+        trip_ids = sorted({int(trip_id) for trip_id in trip_ids})
+        if not trip_ids:
+            return {}
+
+    if _TRIP_CHAT_UNREAD_COUNTS_RPC_AVAILABLE is not False:
+        try:
+            rows = client.rpc("current_trip_chat_unread_counts").execute().data or []
+            _TRIP_CHAT_UNREAD_COUNTS_RPC_AVAILABLE = True
+            return {
+                str(int(row["trip_id"])): int(row.get("unread_count") or 0)
+                for row in rows
+                if row.get("trip_id") is not None
+            }
+        except Exception as exc:
+            error_text = str(exc).lower()
+            missing_rpc = (
+                getattr(exc, "code", None) == "PGRST202"
+                or (
+                    "current_trip_chat_unread_counts" in error_text
+                    and ("schema cache" in error_text or "could not find the function" in error_text)
+                )
+            )
+            if missing_rpc:
+                _TRIP_CHAT_UNREAD_COUNTS_RPC_AVAILABLE = False
+                app.logger.info("Trip unread-count RPC unavailable; using batched compatibility lookup")
+            else:
+                app.logger.exception("Could not load trip unread counts through the aggregate RPC")
+
+    if trip_ids is None:
+        accessible_trips = get_accessible_trip_rows(client, user_id, "id")
+        trip_ids = sorted(
+            int(row["id"]) for row in accessible_trips if row.get("id") is not None
+        )
     if not trip_ids:
-        return jsonify(counts={}, total=0)
+        return {}
 
     last_read_by_trip = {}
     read_marker_loaded = False
@@ -6110,7 +6155,6 @@ def trip_chat_unread_counts():
         }
         read_marker_loaded = True
     except Exception:
-        # Preserve the per-trip fallback if this migration is unavailable.
         app.logger.exception("Could not load trip chat read markers in bulk")
 
     counts = {}
@@ -6122,6 +6166,15 @@ def trip_chat_unread_counts():
             last_read_by_trip.get(trip_id),
             read_marker_loaded=read_marker_loaded,
         )
+    return counts
+
+
+@app.route("/api/trip-chat/unread-counts")
+@login_required
+def trip_chat_unread_counts():
+    """Return per-conversation unread totals only; never return message bodies."""
+    user_id = session["user_id"]
+    counts = _load_trip_chat_unread_counts(get_user_client(), user_id)
     return jsonify(counts=counts, total=sum(counts.values()))
 
 
