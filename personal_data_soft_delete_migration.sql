@@ -19,6 +19,11 @@ create table if not exists public.personal_data_soft_delete_archives (
 create index if not exists personal_data_soft_delete_archives_user_deleted_idx
     on public.personal_data_soft_delete_archives (user_id, data_type, deleted_at desc);
 
+alter table public.personal_data_soft_delete_archives
+    add column if not exists data_type text not null default 'personal_finance'
+    check (data_type in ('personal_finance', 'net_worth'));
+alter table public.personal_data_soft_delete_archives alter column data_type drop default;
+
 alter table public.personal_data_soft_delete_archives enable row level security;
 revoke all on table public.personal_data_soft_delete_archives from public, anon, authenticated;
 
@@ -348,7 +353,7 @@ revoke all on function public._minto_restore_personal_data(uuid, jsonb, text) fr
 
 revoke all on function public.soft_delete_my_personal_data(text) from public, anon;
 revoke all on function public.restore_my_personal_data(text) from public, anon;
-grant execute on function public.soft_delete_my_personal_data() to authenticated;
-grant execute on function public.restore_my_personal_data() to authenticated;
+grant execute on function public.soft_delete_my_personal_data(text) to authenticated;
+grant execute on function public.restore_my_personal_data(text) to authenticated;
 
 commit;
