@@ -39,7 +39,14 @@ alter table public.user_sources add column if not exists credit_limit numeric;
 alter table public.user_sources add column if not exists account_identifier text;
 alter table public.user_sources drop constraint if exists user_sources_account_identifier_check;
 alter table public.user_sources add constraint user_sources_account_identifier_check
-    check (account_identifier is null or account_identifier ~ '^[0-9]{4}
+    check (account_identifier is null or account_identifier ~ '^[0-9]{4}$');
+alter table public.user_sources
+    add column if not exists account_identifier_position text not null default 'last';
+alter table public.user_sources
+    drop constraint if exists user_sources_account_identifier_position_check;
+alter table public.user_sources
+    add constraint user_sources_account_identifier_position_check
+    check (account_identifier_position in ('first', 'last'));
 
 -- Raw entries, same idea as the Telegram bot's `entries` table
 create table if not exists public.entries (
