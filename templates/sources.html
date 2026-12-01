@@ -469,6 +469,7 @@
     <h2 style="margin:0 0 6px;font-size:18px;">Default expense account</h2>
     <p style="margin:0;color:var(--muted);line-height:1.5;">Minto will preselect this account when you accept a shared trip expense. Accepting an expense does not change its balance.</p>
     <form method="post" action="{{ url_for('update_default_expense_account') }}" style="margin-top:16px;max-width:460px;">
+      <input type="hidden" name="return_to" value="sources">
       <label for="default-expense-source">Account</label>
       <select id="default-expense-source" name="source_id">
         <option value="">Choose manually each time</option>

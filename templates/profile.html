@@ -282,15 +282,15 @@
     align-items: start;
     gap: 16px;
     min-width: 0;
-    padding-right: 112px;
+    padding-right: 0;
   }
 
   .profile-identity-copy { min-width: 0; }
   .profile-edit-profile-action {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    z-index: 1;
+    position: static;
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin: 2px 0 0;
     white-space: nowrap;
   }
   .profile-identity-name-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
