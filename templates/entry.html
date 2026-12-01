@@ -846,6 +846,7 @@ function addCategory(kind) {
   const form = document.getElementById("entry-form");
   if (form) {
     const saveButton = form.querySelector('button[type="submit"]');
+    const saveLabel = saveButton ? saveButton.textContent : "";
     const status = document.getElementById("entry-save-status");
 
     form.addEventListener("submit", async function (event) {
@@ -853,6 +854,7 @@ function addCategory(kind) {
       if (!form.reportValidity()) return;
 
       saveButton.disabled = true;
+      saveButton.textContent = "Saving...";
       status.hidden = false;
       status.dataset.error = "false";
       status.textContent = "Saving...";
@@ -889,6 +891,7 @@ function addCategory(kind) {
         status.textContent = error.message || "Couldn't save that entry. Please try again.";
         status.dataset.error = "true";
       } finally {
+        saveButton.textContent = saveLabel;
         saveButton.disabled = false;
       }
     });
