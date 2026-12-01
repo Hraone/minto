@@ -825,6 +825,29 @@ def get_net_worth_snapshots(limit=12):
         return []
 
 
+def get_latest_personal_data_archive(data_type):
+    service = get_service_client()
+    if service is None:
+        return None, False
+    try:
+        rows = (
+            service.table("personal_data_soft_delete_archives")
+            .select("id,deleted_at,row_counts")
+            .eq("user_id", session["user_id"])
+            .eq("data_type", data_type)
+            .is_("restored_at", "null")
+            .order("deleted_at", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        return (rows[0] if rows else None), True
+    except Exception:
+        app.logger.exception("Could not load the personal data recovery archive")
+        return None, False
+
+
 def get_net_worth_manual_items():
     service = get_service_client()
     if service is None:
@@ -3774,6 +3797,63 @@ def net_worth():
                 flash("Couldn't change the Net Worth password.")
             return redirect(url_for("net_worth"))
 
+        data_actions = {
+            "soft-delete-personal-finance": ("personal_finance", "delete", "DELETE PERSONAL FINANCE"),
+            "soft-delete-net-worth": ("net_worth", "delete", "DELETE NET WORTH"),
+            "restore-personal-finance": ("personal_finance", "restore", "RESTORE PERSONAL FINANCE"),
+            "restore-net-worth": ("net_worth", "restore", "RESTORE NET WORTH"),
+        }
+        if action in data_actions:
+            data_type, operation, expected_phrase = data_actions[action]
+            current_password = request.form.get("net_worth_password", "")
+            confirmation = " ".join(request.form.get("confirm_phrase", "").upper().split())
+            try:
+                password_rows = (
+                    service.table("net_worth_security")
+                    .select("password_hash")
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                    .data
+                    or []
+                )
+                stored_hash = password_rows[0].get("password_hash") if password_rows else None
+                if not stored_hash or not check_password_hash(stored_hash, current_password):
+                    flash("The Net Worth password is incorrect.")
+                elif confirmation != expected_phrase:
+                    flash(f'Type "{expected_phrase}" exactly to confirm.')
+                else:
+                    rpc_name = (
+                        "soft_delete_my_personal_data"
+                        if operation == "delete"
+                        else "restore_my_personal_data"
+                    )
+                    rpc_data = client.rpc(rpc_name, {"p_data_type": data_type}).execute().data
+                    if isinstance(rpc_data, list) and rpc_data:
+                        rpc_data = rpc_data[0]
+                    if isinstance(rpc_data, str):
+                        try:
+                            rpc_data = json.loads(rpc_data)
+                        except (TypeError, ValueError):
+                            pass
+                    if isinstance(rpc_data, dict) and rpc_name in rpc_data:
+                        rpc_data = rpc_data[rpc_name]
+
+                    result_key = "archived" if operation == "delete" else "restored"
+                    if isinstance(rpc_data, dict) and not rpc_data.get(result_key, False):
+                        flash("There is no matching data to clear or restore.")
+                    elif operation == "delete":
+                        flash("That data was soft-deleted. You can restore it from this page.")
+                    else:
+                        flash("That data set was restored.")
+            except Exception:
+                app.logger.exception("Could not process personal data soft deletion or restore")
+                flash(
+                    "Couldn't complete that request. Make sure the personal-data recovery "
+                    "database migration has been applied, then try again."
+                )
+            return redirect(url_for("net_worth"))
+
         if action == "add-item":
             name = " ".join(request.form.get("name", "").split())[:80]
             item_type = request.form.get("item_type")
@@ -3847,6 +3927,13 @@ def net_worth():
             return redirect(url_for("net_worth"))
 
     unlocked = net_worth_is_unlocked()
+    latest_finance_archive = None
+    latest_net_worth_archive = None
+    soft_delete_ready = False
+    if unlocked:
+        latest_finance_archive, finance_ready = get_latest_personal_data_archive("personal_finance")
+        latest_net_worth_archive, net_worth_ready = get_latest_personal_data_archive("net_worth")
+        soft_delete_ready = finance_ready and net_worth_ready
     manual_items = get_net_worth_manual_items() if unlocked else []
     savings, credit_cards, all_txns = compute_source_balances(client, user_id)
     trip_payables = get_trip_payables(client, user_id) if unlocked else 0
@@ -3862,6 +3949,9 @@ def net_worth():
         manual_items=manual_items,
         card_forecasts=card_forecasts,
         snapshots=snapshots,
+        latest_finance_archive=latest_finance_archive,
+        latest_net_worth_archive=latest_net_worth_archive,
+        soft_delete_ready=soft_delete_ready,
         today=datetime.now(APP_TZ).date().isoformat(),
     )
 
