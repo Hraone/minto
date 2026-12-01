@@ -1453,8 +1453,11 @@
 
 <div class="profile-page">
 
-  <div class="profile-card">
-    <h1 class="profile-page-title" style="margin:0 0 12px;font-size:28px;font-weight:800;letter-spacing:-.6px;">Profile</h1>
+  <section class="profile-card profile-hero-card">
+    <div class="profile-page-heading">
+      <h1 class="profile-page-title">Profile</h1>
+      <p>Manage your account, preferences and security.</p>
+    </div>
     <div class="profile-identity-layout">
       <div class="profile-identity-main">
         <div class="profile-avatar-edit-group">
@@ -1522,8 +1525,25 @@
         </section>
       </div>
     </dialog>
+  </section>
 
-    <div class="profile-card profile-preferences-compact" aria-label="Preferences">
+  <div class="profile-stats" aria-label="Account activity">
+    <div class="profile-stat">
+      <strong>{{ accounts if accounts is not none else '-' }}</strong>
+      <span>Accounts</span>
+    </div>
+    <div class="profile-stat">
+      <strong>{{ transactions if transactions is not none else '-' }}</strong>
+      <span>Transactions</span>
+    </div>
+    <div class="profile-stat">
+      <strong>{{ trips if trips is not none else '-' }}</strong>
+      <span>Trips</span>
+    </div>
+  </div>
+
+  <section class="profile-card profile-preferences-compact" aria-label="Preferences">
+      <div class="profile-section-heading"><h2>Preferences</h2><p>Personalize how Minto looks and feels.</p></div>
       <div class="profile-setting-row">
         <span class="profile-setting-name">Appearance</span>
         <div class="theme-toggle-wrap" aria-label="Appearance preference">
@@ -1551,84 +1571,64 @@
         </button>
       </div>
       <p id="style-save-status" class="preference-status" role="status" aria-live="polite" hidden></p>
+  </section>
+  <section class="profile-card profile-notifications-card" aria-labelledby="profile-notifications-title">
+    <div class="profile-section-heading">
+      <h2 id="profile-notifications-title">Notifications</h2>
+      <p>Choose which updates Minto can send to this device.</p>
     </div>
 
-    <div class="profile-card" id="browser-push-notification-settings">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1 1 220px;">
-          <h2 style="margin:0;font-size:16px;font-weight:750;">All Minto browser notifications</h2>
-          <p style="margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;">Receive Minto inbox alerts, daily expense summaries and Trip Chat messages on this device, even when Minto is closed.</p>
-          <p id="browser-push-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'All browser notifications are enabled.' if browser_push_enabled else 'Browser notifications are currently off.' }}</p>
+    <div class="profile-notification-row" id="browser-push-notification-settings">
+      <div class="profile-notification-copy">
+        <h3>All Minto notifications</h3>
+        <p>Inbox alerts, daily expense summaries and Trip Chat messages—even when Minto is closed.</p>
+        <p id="browser-push-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'All browser notifications are enabled.' if browser_push_enabled else 'Browser notifications are currently off.' }}</p>
+        {% if not vapid_public_key %}<p class="profile-notification-note">Push notifications are not configured on the server yet.</p>{% endif %}
+      </div>
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="browser-push-toggle" {% if browser_push_enabled %}checked{% endif %}>
+        <span>Enable all</span>
+      </label>
+    </div>
+
+    <div class="profile-notification-row" id="daily-expense-notification-settings">
+      <div class="profile-notification-copy">
+        <div class="profile-notification-title">
+          <h3>Daily expense summary</h3>
+          <span class="profile-beta-badge">BETA</span>
         </div>
-        <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-          <input type="checkbox" id="browser-push-toggle" {% if browser_push_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
-          <span>Enable all</span>
-        </label>
+        <p>Get yesterday's spending summary every midnight.</p>
+        <button type="button" class="section-action profile-notification-preview" id="daily-expense-show-example">Show example</button>
+        <p class="profile-notification-note">Preview uses sample data. Your daily notification will use your actual expenses.</p>
+        <p id="daily-expense-notification-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'Notifications enabled on this account.' if daily_expense_notifications_enabled else 'Notifications are currently off.' }}</p>
+        {% if not vapid_public_key %}<p class="profile-notification-note">Push notifications are not configured on the server yet.</p>{% endif %}
       </div>
-      {% if not vapid_public_key %}
-      <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">Push notifications are not configured on the server yet.</p>
-      {% endif %}
-    </div>
-
-    <div class="profile-card" id="daily-expense-notification-settings">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1 1 220px;">
-          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px;">
-            <h2 style="margin:0;font-size:16px;font-weight:750;">Daily expense summary</h2>
-            <span style="display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #d94b4b;border-radius:5px;color:#ef6464;font-size:10px;font-weight:800;letter-spacing:.05em;">BETA</span>
-          </div>
-          <p style="margin:0;color:var(--muted);font-size:13px;line-height:1.5;">Get yesterday's spending summary every midnight.</p>
-          <button type="button" class="section-action" id="daily-expense-show-example" style="margin-top:10px;">Show example</button>
-          <p style="margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.4;">Preview uses sample data. Your daily notification will use your actual expenses.</p>
-          <p id="daily-expense-notification-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'Notifications enabled on this account.' if daily_expense_notifications_enabled else 'Notifications are currently off.' }}</p>
-        </div>
-        <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-          <input type="checkbox" id="daily-expense-notification-toggle" {% if daily_expense_notifications_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
-          <span>Enable</span>
-        </label>
-      </div>
-      {% if not vapid_public_key %}
-      <p style="margin:12px 0 0;color:var(--muted);font-size:12px;">Push notifications are not configured on the server yet.</p>
-      {% endif %}
-    </div>
-
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
-      <div style="min-width:0;">
-        <h2 style="margin:0;font-size:16px;font-weight:750;">Trip Chat messages</h2>
-        <p style="margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.5;">Get a push notification when another trip member sends a message. Tap it to open that trip's chat.</p>
-        <p id="trip-chat-notification-status" role="status" aria-live="polite" style="margin:9px 0 0;color:var(--muted);font-size:12px;">{{ 'Trip Chat notifications are enabled.' if trip_chat_notifications_enabled else 'Trip Chat notifications are off.' }}</p>
-      </div>
-      <label style="display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:13px;font-weight:700;">
-        <input type="checkbox" id="trip-chat-notification-toggle" {% if trip_chat_notifications_enabled %}checked{% endif %} style="width:18px;height:18px;accent-color:var(--positive);">
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="daily-expense-notification-toggle" {% if daily_expense_notifications_enabled %}checked{% endif %}>
         <span>Enable</span>
       </label>
     </div>
-    <div class="profile-card-footer">
-      <p>Your profile details and preferences help personalize your Minto experience.</p>
-      <button type="button" class="section-action" data-open-profile-modal="password-modal">Reset password</button>
+
+    <div class="profile-notification-row" id="trip-chat-notification-settings">
+      <div class="profile-notification-copy">
+        <h3>Trip Chat messages</h3>
+        <p>Get a push notification when another trip member sends a message.</p>
+        <p id="trip-chat-notification-status" class="profile-notification-status" role="status" aria-live="polite">{{ 'Trip Chat notifications are enabled.' if trip_chat_notifications_enabled else 'Trip Chat notifications are off.' }}</p>
+      </div>
+      <label class="profile-notification-toggle">
+        <input type="checkbox" id="trip-chat-notification-toggle" {% if trip_chat_notifications_enabled %}checked{% endif %}>
+        <span>Enable</span>
+      </label>
     </div>
-  </div>
+  </section>
 
-  <div class="profile-stats">
-    <div class="profile-stat">
-      <strong>{{ accounts if accounts is not none else '-' }}</strong>
-      <span>Accounts</span>
+  <section class="profile-card profile-security-card" aria-labelledby="profile-security-title">
+    <div>
+      <h2 id="profile-security-title">Security</h2>
+      <p>Update your password to keep your account secure.</p>
     </div>
-    <div class="profile-stat">
-      <strong>{{ transactions if transactions is not none else '-' }}</strong>
-      <span>Transactions</span>
-    </div>
-    <div class="profile-stat">
-      <strong>{{ trips if trips is not none else '-' }}</strong>
-      <span>Trips</span>
-    </div>
-  </div>
-
-
-
-
-
-
+    <button type="button" class="section-action" data-open-profile-modal="password-modal">Reset password</button>
+  </section>
 
   <dialog class="profile-modal" id="theme-modal" aria-labelledby="theme-modal-title">
     <div class="profile-modal-head"><div><h2 id="theme-modal-title">Choose a theme</h2><p>Select an accent colour. Your choice applies across Minto.</p></div><button type="button" class="profile-modal-close" data-close-profile-modal onclick="this.closest('dialog').close()" aria-label="Close">×</button></div>
@@ -2020,7 +2020,8 @@
     </form></div>
   </dialog>
 
-  <div class="profile-card">
+  <section class="profile-card profile-links-card">
+    <div class="profile-section-heading"><h2>Shortcuts</h2><p>Quick access to tools and account settings.</p></div>
     <div class="profile-links">
       <a href="{{ url_for('reports') }}">Download a report</a>
       <a href="{{ url_for('budgets') }}">Category budgets</a>
@@ -2037,7 +2038,7 @@
       <a href="{{ url_for('info') }}">Install the app</a>
       <a href="{{ url_for('logout') }}">Log Out</a>
     </div>
-  </div>
+  </section>
 
 </div>
 <script>
