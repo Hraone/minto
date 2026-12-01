@@ -51,8 +51,8 @@ alter table public.user_sources
 create unique index if not exists user_sources_user_name_without_identifier_idx
     on public.user_sources (user_id, name)
     where account_identifier is null;
-create unique index if not exists user_sources_user_name_identifier_idx
-    on public.user_sources (user_id, name, account_identifier)
+create unique index if not exists user_sources_user_name_identifier_position_idx
+    on public.user_sources (user_id, name, account_identifier_position, account_identifier)
     where account_identifier is not null;
 
 -- Raw entries, same idea as the Telegram bot's `entries` table
