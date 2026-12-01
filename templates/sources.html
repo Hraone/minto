@@ -451,7 +451,11 @@
     <form method="post" id="source-form">
 
       <label for="source-name">Name</label>
-      <input type="text" id="source-name" name="name" maxlength="60" autocomplete="off" placeholder="e.g. HDFC, ICICI Amex" required>
+      <input type="text" id="source-name" name="name" maxlength="60" autocomplete="off" placeholder="e.g. Kotak, ICICI Amex" required>
+
+      <label for="account-identifier">Account identifier · any 4 digits <span style="font-weight:400;color:var(--muted-2);">(optional)</span></label>
+      <input type="text" id="account-identifier" name="account_identifier" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off">
+      <p style="margin:5px 0 14px;color:var(--muted-2);font-size:11px;">Use any four digits from the account number. Do not enter the full number.</p>
 
       <label>Type</label>
       <div class="source-type-group">
