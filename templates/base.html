@@ -2368,7 +2368,7 @@
       <p class="mobile-entry-dialog-title">Add transaction</p>
       <button class="mobile-entry-dialog-close" id="mobileEntryClose" type="button" aria-label="Close Add Transaction" title="Close">×</button>
     </div>
-    <iframe id="mobileEntryFrame" title="Add a transaction form" loading="eager" src="{{ url_for('entry') }}?modal=1"></iframe>
+    <iframe id="mobileEntryFrame" title="Add a transaction form" data-src="{{ url_for('entry') }}?modal=1"></iframe>
   </dialog>
   {% endif %}
 
@@ -2999,7 +2999,7 @@
   if (!button || !dialog || !frame || !closeButton) return;
 
   button.addEventListener('click', function () {
-    if (!frame.getAttribute('src')) frame.src = "{{ url_for('entry') }}?modal=1";
+    if (!frame.getAttribute('src')) frame.src = frame.getAttribute('data-src');
     if (!dialog.open) dialog.showModal();
   });
 
@@ -3008,8 +3008,8 @@
   });
 
   dialog.addEventListener('close', function () {
-    // Reset the form when it is opened again; the server supplies current account/category data.
-    frame.src = "{{ url_for('entry') }}?modal=1";
+    // Load fresh account/category data the next time the dialog is opened.
+    frame.removeAttribute('src');
   });
 
   frame.addEventListener('load', function () {
