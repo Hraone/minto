@@ -455,6 +455,10 @@
 
       <label for="account-identifier">Account identifier · any 4 digits <span style="font-weight:400;color:var(--muted-2);">(optional)</span></label>
       <input type="text" id="account-identifier" name="account_identifier" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off">
+      <div class="source-type-group" style="margin:8px 0;">
+        <label class="chip"><input type="radio" name="account_identifier_position" value="first">First 4</label>
+        <label class="chip"><input type="radio" name="account_identifier_position" value="last" checked>Last 4</label>
+      </div>
       <p style="margin:5px 0 14px;color:var(--muted-2);font-size:11px;">Use any four digits from the account number. Do not enter the full number.</p>
 
       <label>Type</label>
@@ -533,7 +537,7 @@
             <div class="source-icon">₹</div>
             <div>
               <div class="source-name">{{ s.name }}</div>
-              <div class="source-type">cash{% if s.account_identifier %} · ••••{{ s.account_identifier }}{% endif %}</div>
+              <div class="source-type">cash{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
           <div class="source-figure">
@@ -547,6 +551,10 @@
             <div style="flex:1;">
               <label for="account-identifier-{{ s.id }}" style="display:block;margin-bottom:4px;font-size:11px;">Any 4 digits</label>
               <input type="text" id="account-identifier-{{ s.id }}" name="account_identifier" value="{{ s.account_identifier or '' }}" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);">
+              <div class="source-type-group" style="margin:8px 0;">
+                <label class="chip"><input type="radio" name="account_identifier_position" value="first" {% if s.account_identifier_position == 'first' %}checked{% endif %}>First 4</label>
+                <label class="chip"><input type="radio" name="account_identifier_position" value="last" {% if s.account_identifier_position != 'first' %}checked{% endif %}>Last 4</label>
+              </div>
               <small style="color:var(--muted-2);">Leave blank to remove it. Don’t enter the full account number.</small>
             </div>
             <button type="submit" class="cc-cycle-save">Save</button>
@@ -579,7 +587,7 @@
             <div class="source-icon">₹</div>
             <div>
               <div class="source-name">{{ s.name }}</div>
-              <div class="source-type">bank{% if s.account_identifier %} · ••••{{ s.account_identifier }}{% endif %}</div>
+              <div class="source-type">bank{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
           <div class="source-figure">
@@ -596,6 +604,10 @@
             <div style="flex:1;">
               <label for="account-identifier-{{ s.id }}" style="display:block;margin-bottom:4px;font-size:11px;">Any 4 digits</label>
               <input type="text" id="account-identifier-{{ s.id }}" name="account_identifier" value="{{ s.account_identifier or '' }}" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);">
+              <div class="source-type-group" style="margin:8px 0;">
+                <label class="chip"><input type="radio" name="account_identifier_position" value="first" {% if s.account_identifier_position == 'first' %}checked{% endif %}>First 4</label>
+                <label class="chip"><input type="radio" name="account_identifier_position" value="last" {% if s.account_identifier_position != 'first' %}checked{% endif %}>Last 4</label>
+              </div>
               <small style="color:var(--muted-2);">Leave blank to remove it. Don’t enter the full account number.</small>
             </div>
             <button type="submit" class="cc-cycle-save">Save</button>
@@ -629,7 +641,7 @@
             <div class="source-icon">CC</div>
             <div>
               <div class="source-name">{{ s.name }}</div>
-              <div class="source-type">card{% if s.account_identifier %} · ••••{{ s.account_identifier }}{% endif %}</div>
+              <div class="source-type">card{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
@@ -669,7 +681,11 @@
               <div style="flex:1;">
                 <label for="account-identifier-{{ s.id }}">Any 4 digits</label>
                 <input type="text" id="account-identifier-{{ s.id }}" name="account_identifier" value="{{ s.account_identifier or '' }}" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off">
-                <small style="color:var(--muted-2);">Leave blank to remove it. Don’t enter the full account number.</small>
+                <div class="source-type-group" style="margin:8px 0;">
+                <label class="chip"><input type="radio" name="account_identifier_position" value="first" {% if s.account_identifier_position == 'first' %}checked{% endif %}>First 4</label>
+                <label class="chip"><input type="radio" name="account_identifier_position" value="last" {% if s.account_identifier_position != 'first' %}checked{% endif %}>Last 4</label>
+              </div>
+              <small style="color:var(--muted-2);">Leave blank to remove it. Don’t enter the full account number.</small>
               </div>
               <button type="submit" class="cc-cycle-save">Save identifier</button>
             </form>
