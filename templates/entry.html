@@ -478,7 +478,7 @@
         {% for s in savings_sources %}
         <label class="chip">
           <input type="radio" name="source_id" value="{{ s.id }}" {% if loop.first %}required{% endif %}>
-          {{ s.name }}
+          {{ s.name }}{% if s.account_identifier %} · ••••{{ s.account_identifier }}{% endif %}
         </label>
         {% endfor %}
       </div>
@@ -498,7 +498,7 @@
         {% for s in cc_sources %}
         <label class="chip">
           <input type="radio" name="source_id" value="{{ s.id }}" {% if loop.first %}required{% endif %}>
-          {{ s.name }}
+          {{ s.name }}{% if s.account_identifier %} · ••••{{ s.account_identifier }}{% endif %}
         </label>
         {% endfor %}
       </div>
