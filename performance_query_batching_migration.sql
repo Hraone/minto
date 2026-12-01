@@ -30,20 +30,20 @@ as $function$
           and tm.user_id = v.user_id
           and tm.active = true
     )
-    select accessible.trip_id, count(message.id)::bigint
-    from accessible_trip_ids accessible
+    select trip_scope.trip_id, count(message.id)::bigint
+    from accessible_trip_ids trip_scope
     cross join viewer v
     left join public.trip_chat_reads read_marker
-      on read_marker.trip_id = accessible.trip_id
+      on read_marker.trip_id = trip_scope.trip_id
      and read_marker.user_id = v.user_id
     left join public.trip_chat_messages message
-      on message.trip_id = accessible.trip_id
+      on message.trip_id = trip_scope.trip_id
      and message.sender_user_id <> v.user_id
      and (
          read_marker.last_read_at is null
          or message.created_at > read_marker.last_read_at
      )
-    group by accessible.trip_id;
+    group by trip_scope.trip_id;
 $function$;
 
 revoke all on function public.current_trip_chat_unread_counts() from public;
