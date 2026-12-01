@@ -2899,6 +2899,7 @@ def update_profile_username():
 @login_required
 def update_default_expense_account():
     user_id = session["user_id"]
+    return_endpoint = "sources" if request.form.get("return_to") == "sources" else "profile"
     raw_source_id = (request.form.get("source_id") or "").strip()
     source_id = None
     if raw_source_id:
@@ -2906,11 +2907,11 @@ def update_default_expense_account():
             source_id = int(raw_source_id)
         except ValueError:
             flash("Choose a valid account.")
-            return redirect(url_for("profile"))
+            return redirect(url_for(return_endpoint))
         owned = get_user_client().table("user_sources").select("id").eq("id", source_id).eq("active", True).execute().data
         if not owned:
             flash("Choose one of your active accounts.")
-            return redirect(url_for("profile"))
+            return redirect(url_for(return_endpoint))
     try:
         get_user_client().table("profiles").upsert({
             "id": user_id, "default_expense_source_id": source_id,
@@ -2919,7 +2920,7 @@ def update_default_expense_account():
     except Exception:
         app.logger.exception("Could not save default expense account")
         flash("Couldn't save that account preference. Run the Minto 2.0 migration first.")
-    return redirect(url_for("profile"))
+    return redirect(url_for(return_endpoint))
 
 
 @app.route("/friends/requests", methods=["POST"])
