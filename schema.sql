@@ -26,8 +26,7 @@ create table if not exists public.user_sources (
     name text not null,
     source_type text not null check (source_type in ('savings', 'credit_card')),
     active boolean not null default true,
-    created_at timestamp with time zone default now(),
-    -- Account names may repeat when each account has a distinct four-digit identifier.
+    created_at timestamp with time zone default now()
 );
 
 -- Savings-account fields (opening_balance also doubles as a credit card's
@@ -48,6 +47,7 @@ alter table public.user_sources
     add constraint user_sources_account_identifier_position_check
     check (account_identifier_position in ('first', 'last'));
 
+-- Account names may repeat when each account has a distinct four-digit identifier.
 create unique index if not exists user_sources_user_name_without_identifier_idx
     on public.user_sources (user_id, name)
     where account_identifier is null;
