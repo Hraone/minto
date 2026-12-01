@@ -20,4 +20,14 @@ alter table public.user_sources
     add constraint user_sources_account_identifier_position_check
     check (account_identifier_position in ('first', 'last'));
 
+alter table public.user_sources
+    drop constraint if exists user_sources_user_id_name_key;
+
+create unique index if not exists user_sources_user_name_without_identifier_idx
+    on public.user_sources (user_id, name)
+    where account_identifier is null;
+create unique index if not exists user_sources_user_name_identifier_idx
+    on public.user_sources (user_id, name, account_identifier)
+    where account_identifier is not null;
+
 commit;
