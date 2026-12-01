@@ -7893,6 +7893,26 @@ def update_card_cycle(source_id):
     return redirect(url_for("sources"))
 
 
+@app.route("/sources/<int:source_id>/identifier", methods=["POST"])
+@login_required
+def update_source_identifier(source_id):
+    client = get_user_client()
+    user_id = session["user_id"]
+    identifier = (request.form.get("account_identifier") or "").strip()
+    if identifier and not re.fullmatch(r"\d{4}", identifier):
+        flash("Enter exactly four digits, or leave the identifier blank.")
+        return redirect(url_for("sources"))
+    try:
+        client.table("user_sources").update({
+            "account_identifier": identifier or None,
+        }).eq("id", source_id).eq("user_id", user_id).execute()
+        flash("Account identifier updated.")
+    except Exception:
+        app.logger.exception("Could not update account identifier for source %s", source_id)
+        flash("Couldn't save the identifier. Apply the account-identifier database update and retry.")
+    return redirect(url_for("sources"))
+
+
 @app.route("/sources", methods=["GET", "POST"])
 @login_required
 def sources():
@@ -7915,7 +7935,17 @@ def sources():
             flash("Add a name and choose an account type.")
             return redirect(url_for("sources"))
 
-        row = {"user_id": user_id, "name": name, "source_type": source_type}
+        identifier = (request.form.get("account_identifier") or "").strip()
+        if identifier and not re.fullmatch(r"\d{4}", identifier):
+            flash("Enter exactly four digits, or leave the identifier blank.")
+            return redirect(url_for("sources"))
+
+        row = {
+            "user_id": user_id,
+            "name": name,
+            "source_type": source_type,
+            "account_identifier": identifier or None,
+        }
         bad = False
         if source_type == "savings":
             opening = parse_money(request.form.get("opening_balance"), allow_zero=True, default=0.0)
