@@ -7992,7 +7992,7 @@ def sources():
             client.table("user_sources").insert(row).execute()
         except Exception as e:
             if "duplicate key" in str(e).lower():
-                flash(f"You already have an account named '{name}'.")
+                flash("An account with this name and identifier already exists.")
             else:
                 flash("Couldn't add that account. Please try again.")
         return redirect(url_for("sources"))
