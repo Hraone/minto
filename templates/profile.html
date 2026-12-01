@@ -278,8 +278,8 @@
 
   .profile-identity-main {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    align-items: center;
     gap: 16px;
     min-width: 0;
     padding-right: 0;
@@ -288,9 +288,10 @@
   .profile-identity-copy { min-width: 0; }
   .profile-edit-profile-action {
     position: static;
-    grid-column: 1 / -1;
+    grid-column: 3;
+    align-self: center;
     justify-self: end;
-    margin: 2px 0 0;
+    margin: 0;
     white-space: nowrap;
   }
   .profile-identity-name-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
