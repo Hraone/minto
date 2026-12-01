@@ -7,6 +7,7 @@ begin;
 create table if not exists public.personal_data_soft_delete_archives (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references auth.users(id) on delete cascade,
+    data_type text not null check (data_type in ('personal_finance', 'net_worth')),
     deleted_at timestamptz not null default now(),
     restored_at timestamptz,
     row_counts jsonb not null default '{}'::jsonb,
@@ -16,12 +17,12 @@ create table if not exists public.personal_data_soft_delete_archives (
 );
 
 create index if not exists personal_data_soft_delete_archives_user_deleted_idx
-    on public.personal_data_soft_delete_archives (user_id, deleted_at desc);
+    on public.personal_data_soft_delete_archives (user_id, data_type, deleted_at desc);
 
 alter table public.personal_data_soft_delete_archives enable row level security;
 revoke all on table public.personal_data_soft_delete_archives from public, anon, authenticated;
 
-create or replace function public._minto_personal_data_payload(p_user_id uuid)
+create or replace function public._minto_personal_data_payload(p_user_id uuid, p_data_type text)
 returns jsonb
 language plpgsql
 security definer
@@ -32,34 +33,17 @@ declare
     v_rows jsonb;
     v_profile_settings jsonb;
     v_payload jsonb := '{}'::jsonb;
-    v_tables text[] := array[
-        'user_sources',
-        'entries',
-        'transactions',
-        'user_categories',
-        'fixed_expenses',
-        'fixed_expense_payments',
-        'fixed_incomes',
-        'fixed_income_payments',
-        'monthly_report_sends',
-        'report_history',
-        'net_worth_items',
-        'net_worth_snapshots',
-        'credit_card_loans',
-        'credit_card_loan_payments',
-        'category_budgets',
-        'monthly_finance_audits',
-        'monthly_finance_audit_reminders',
-        'daily_expense_push_subscriptions',
-        'daily_expense_notification_sends',
-        'trip_chat_push_subscriptions',
-        'user_notifications',
-        'user_feedback',
-        'wishlists'
-    ];
+    v_tables text[];
 begin
     if p_user_id is null then
         raise exception 'A user is required to snapshot personal data.';
+    end if;
+    if p_data_type = 'personal_finance' then
+        v_tables := array['user_sources','entries','transactions','user_categories','fixed_expenses','fixed_expense_payments','fixed_incomes','fixed_income_payments','monthly_report_sends','report_history','credit_card_loans','credit_card_loan_payments','category_budgets','monthly_finance_audits','monthly_finance_audit_reminders','daily_expense_push_subscriptions','daily_expense_notification_sends','trip_chat_push_subscriptions','user_notifications','user_feedback','wishlists'];
+    elsif p_data_type = 'net_worth' then
+        v_tables := array['net_worth_items','net_worth_snapshots'];
+    else
+        raise exception 'Unknown personal data type.';
     end if;
 
     foreach v_table in array v_tables loop
@@ -76,7 +60,7 @@ begin
         end if;
     end loop;
 
-    if to_regclass('public.profiles') is not null then
+    if p_data_type = 'personal_finance' and to_regclass('public.profiles') is not null then
         execute $sql$
             select jsonb_build_object(
                 'monthly_salary', to_jsonb(profile_row)->'monthly_salary',
@@ -101,7 +85,7 @@ begin
 end;
 $function$;
 
-create or replace function public._minto_personal_data_counts(p_payload jsonb)
+create or replace function public._minto_personal_data_counts(p_payload jsonb, p_data_type text)
 returns jsonb
 language plpgsql
 immutable
@@ -113,32 +97,16 @@ declare
     v_count integer;
     v_profile_settings jsonb;
     v_counts jsonb := '{}'::jsonb;
-    v_tables text[] := array[
-        'user_sources',
-        'entries',
-        'transactions',
-        'user_categories',
-        'fixed_expenses',
-        'fixed_expense_payments',
-        'fixed_incomes',
-        'fixed_income_payments',
-        'monthly_report_sends',
-        'report_history',
-        'net_worth_items',
-        'net_worth_snapshots',
-        'credit_card_loans',
-        'credit_card_loan_payments',
-        'category_budgets',
-        'monthly_finance_audits',
-        'monthly_finance_audit_reminders',
-        'daily_expense_push_subscriptions',
-        'daily_expense_notification_sends',
-        'trip_chat_push_subscriptions',
-        'user_notifications',
-        'user_feedback',
-        'wishlists'
-    ];
+    v_tables text[];
 begin
+    if p_data_type = 'personal_finance' then
+        v_tables := array['user_sources','entries','transactions','user_categories','fixed_expenses','fixed_expense_payments','fixed_incomes','fixed_income_payments','monthly_report_sends','report_history','credit_card_loans','credit_card_loan_payments','category_budgets','monthly_finance_audits','monthly_finance_audit_reminders','daily_expense_push_subscriptions','daily_expense_notification_sends','trip_chat_push_subscriptions','user_notifications','user_feedback','wishlists'];
+    elsif p_data_type = 'net_worth' then
+        v_tables := array['net_worth_items','net_worth_snapshots'];
+    else
+        raise exception 'Unknown personal data type.';
+    end if;
+
     foreach v_table in array v_tables loop
         v_rows := coalesce(p_payload -> v_table, '[]'::jsonb);
         v_count := jsonb_array_length(v_rows);
@@ -148,7 +116,7 @@ begin
     end loop;
 
     v_profile_settings := p_payload -> 'profile_financial_settings';
-    if v_profile_settings is not null
+    if p_data_type = 'personal_finance' and v_profile_settings is not null
        and (
            nullif(v_profile_settings ->> 'monthly_salary', '') is not null
            or nullif(v_profile_settings ->> 'salary_day', '') is not null
@@ -161,7 +129,7 @@ begin
 end;
 $function$;
 
-create or replace function public._minto_clear_personal_data(p_user_id uuid)
+create or replace function public._minto_clear_personal_data(p_user_id uuid, p_data_type text)
 returns void
 language plpgsql
 security definer
@@ -169,32 +137,16 @@ set search_path = public, pg_temp
 as $function$
 declare
     v_table text;
-    v_delete_order text[] := array[
-        'monthly_finance_audits',
-        'fixed_expense_payments',
-        'fixed_income_payments',
-        'credit_card_loan_payments',
-        'transactions',
-        'entries',
-        'fixed_expenses',
-        'fixed_incomes',
-        'credit_card_loans',
-        'user_sources',
-        'user_categories',
-        'category_budgets',
-        'monthly_report_sends',
-        'report_history',
-        'net_worth_items',
-        'net_worth_snapshots',
-        'monthly_finance_audit_reminders',
-        'daily_expense_notification_sends',
-        'daily_expense_push_subscriptions',
-        'trip_chat_push_subscriptions',
-        'user_notifications',
-        'user_feedback',
-        'wishlists'
-    ];
+    v_delete_order text[];
 begin
+    if p_data_type = 'personal_finance' then
+        v_delete_order := array['monthly_finance_audits','fixed_expense_payments','fixed_income_payments','credit_card_loan_payments','transactions','entries','fixed_expenses','fixed_incomes','credit_card_loans','user_sources','user_categories','category_budgets','monthly_report_sends','report_history','monthly_finance_audit_reminders','daily_expense_notification_sends','daily_expense_push_subscriptions','trip_chat_push_subscriptions','user_notifications','user_feedback','wishlists'];
+    elsif p_data_type = 'net_worth' then
+        v_delete_order := array['net_worth_items','net_worth_snapshots'];
+    else
+        raise exception 'Unknown personal data type.';
+    end if;
+
     foreach v_table in array v_delete_order loop
         if to_regclass(format('public.%I', v_table)) is not null then
             execute format('delete from public.%I where user_id = $1', v_table)
@@ -202,7 +154,7 @@ begin
         end if;
     end loop;
 
-    if to_regclass('public.profiles') is not null then
+    if p_data_type = 'personal_finance' and to_regclass('public.profiles') is not null then
         execute
             'update public.profiles
                 set monthly_salary = null,
@@ -216,7 +168,8 @@ $function$;
 
 create or replace function public._minto_restore_personal_data(
     p_user_id uuid,
-    p_payload jsonb
+    p_payload jsonb,
+    p_data_type text
 )
 returns void
 language plpgsql
@@ -228,32 +181,16 @@ declare
     v_rows jsonb;
     v_sequence text;
     v_profile_settings jsonb;
-    v_restore_order text[] := array[
-        'user_sources',
-        'entries',
-        'transactions',
-        'fixed_expenses',
-        'fixed_expense_payments',
-        'fixed_incomes',
-        'fixed_income_payments',
-        'credit_card_loans',
-        'credit_card_loan_payments',
-        'user_categories',
-        'category_budgets',
-        'monthly_finance_audits',
-        'monthly_finance_audit_reminders',
-        'monthly_report_sends',
-        'report_history',
-        'net_worth_items',
-        'net_worth_snapshots',
-        'daily_expense_notification_sends',
-        'daily_expense_push_subscriptions',
-        'trip_chat_push_subscriptions',
-        'user_notifications',
-        'user_feedback',
-        'wishlists'
-    ];
+    v_restore_order text[];
 begin
+    if p_data_type = 'personal_finance' then
+        v_restore_order := array['user_sources','entries','transactions','fixed_expenses','fixed_expense_payments','fixed_incomes','fixed_income_payments','credit_card_loans','credit_card_loan_payments','user_categories','category_budgets','monthly_finance_audits','monthly_finance_audit_reminders','monthly_report_sends','report_history','daily_expense_notification_sends','daily_expense_push_subscriptions','trip_chat_push_subscriptions','user_notifications','user_feedback','wishlists'];
+    elsif p_data_type = 'net_worth' then
+        v_restore_order := array['net_worth_items','net_worth_snapshots'];
+    else
+        raise exception 'Unknown personal data type.';
+    end if;
+
     foreach v_table in array v_restore_order loop
         v_rows := coalesce(p_payload -> v_table, '[]'::jsonb);
         if jsonb_array_length(v_rows) > 0
@@ -287,7 +224,7 @@ begin
     end loop;
 
     v_profile_settings := p_payload -> 'profile_financial_settings';
-    if v_profile_settings is not null and to_regclass('public.profiles') is not null then
+    if p_data_type = 'personal_finance' and v_profile_settings is not null and to_regclass('public.profiles') is not null then
         execute $sql$
             update public.profiles
                set monthly_salary = nullif($2->>'monthly_salary', '')::numeric,
@@ -301,7 +238,7 @@ begin
 end;
 $function$;
 
-create or replace function public.soft_delete_my_personal_data()
+create or replace function public.soft_delete_my_personal_data(p_data_type text)
 returns jsonb
 language plpgsql
 security definer
@@ -316,20 +253,23 @@ begin
     if v_user_id is null then
         raise exception 'Sign in to soft-delete personal data.';
     end if;
+    if p_data_type not in ('personal_finance', 'net_worth') then
+        raise exception 'Unknown personal data type.';
+    end if;
 
     perform pg_advisory_xact_lock(73421, hashtext(v_user_id::text));
 
-    v_payload := public._minto_personal_data_payload(v_user_id);
-    v_counts := public._minto_personal_data_counts(v_payload);
+    v_payload := public._minto_personal_data_payload(v_user_id, p_data_type);
+    v_counts := public._minto_personal_data_counts(v_payload, p_data_type);
     if v_counts = '{}'::jsonb then
         return jsonb_build_object('archived', false, 'counts', v_counts);
     end if;
 
-    insert into public.personal_data_soft_delete_archives (user_id, row_counts, payload)
-    values (v_user_id, v_counts, v_payload)
+    insert into public.personal_data_soft_delete_archives (user_id, data_type, row_counts, payload)
+    values (v_user_id, p_data_type, v_counts, v_payload)
     returning id into v_archive_id;
 
-    perform public._minto_clear_personal_data(v_user_id);
+    perform public._minto_clear_personal_data(v_user_id, p_data_type);
 
     return jsonb_build_object(
         'archived', true,
@@ -339,7 +279,7 @@ begin
 end;
 $function$;
 
-create or replace function public.restore_my_personal_data()
+create or replace function public.restore_my_personal_data(p_data_type text)
 returns jsonb
 language plpgsql
 security definer
@@ -357,6 +297,9 @@ begin
     if v_user_id is null then
         raise exception 'Sign in to restore personal data.';
     end if;
+    if p_data_type not in ('personal_finance', 'net_worth') then
+        raise exception 'Unknown personal data type.';
+    end if;
 
     perform pg_advisory_xact_lock(73421, hashtext(v_user_id::text));
 
@@ -365,6 +308,7 @@ begin
       from public.personal_data_soft_delete_archives as archive
      where archive.user_id = v_user_id
        and archive.restored_at is null
+       and archive.data_type = p_data_type
      order by archive.deleted_at desc, archive.id desc
      limit 1
      for update;
@@ -373,16 +317,16 @@ begin
         return jsonb_build_object('restored', false);
     end if;
 
-    v_current_payload := public._minto_personal_data_payload(v_user_id);
-    v_current_counts := public._minto_personal_data_counts(v_current_payload);
+    v_current_payload := public._minto_personal_data_payload(v_user_id, p_data_type);
+    v_current_counts := public._minto_personal_data_counts(v_current_payload, p_data_type);
     if v_current_counts <> '{}'::jsonb then
-        insert into public.personal_data_soft_delete_archives (user_id, row_counts, payload)
-        values (v_user_id, v_current_counts, v_current_payload)
+        insert into public.personal_data_soft_delete_archives (user_id, data_type, row_counts, payload)
+        values (v_user_id, p_data_type, v_current_counts, v_current_payload)
         returning id into v_current_archive_id;
     end if;
 
-    perform public._minto_clear_personal_data(v_user_id);
-    perform public._minto_restore_personal_data(v_user_id, v_payload);
+    perform public._minto_clear_personal_data(v_user_id, p_data_type);
+    perform public._minto_restore_personal_data(v_user_id, v_payload, p_data_type);
 
     update public.personal_data_soft_delete_archives
        set restored_at = now()
@@ -397,13 +341,13 @@ begin
 end;
 $function$;
 
-revoke all on function public._minto_personal_data_payload(uuid) from public, anon, authenticated;
-revoke all on function public._minto_personal_data_counts(jsonb) from public, anon, authenticated;
-revoke all on function public._minto_clear_personal_data(uuid) from public, anon, authenticated;
-revoke all on function public._minto_restore_personal_data(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public._minto_personal_data_payload(uuid, text) from public, anon, authenticated;
+revoke all on function public._minto_personal_data_counts(jsonb, text) from public, anon, authenticated;
+revoke all on function public._minto_clear_personal_data(uuid, text) from public, anon, authenticated;
+revoke all on function public._minto_restore_personal_data(uuid, jsonb, text) from public, anon, authenticated;
 
-revoke all on function public.soft_delete_my_personal_data() from public, anon;
-revoke all on function public.restore_my_personal_data() from public, anon;
+revoke all on function public.soft_delete_my_personal_data(text) from public, anon;
+revoke all on function public.restore_my_personal_data(text) from public, anon;
 grant execute on function public.soft_delete_my_personal_data() to authenticated;
 grant execute on function public.restore_my_personal_data() to authenticated;
 
