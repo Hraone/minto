@@ -15,7 +15,7 @@ as $function$
         select auth.uid() as user_id
     ),
     accessible_trip_ids as (
-        select t.id
+        select t.id as trip_id
         from public.trips t
         cross join viewer v
         where v.user_id is not null
