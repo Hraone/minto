@@ -7899,12 +7899,17 @@ def update_source_identifier(source_id):
     client = get_user_client()
     user_id = session["user_id"]
     identifier = (request.form.get("account_identifier") or "").strip()
+    identifier_position = request.form.get("account_identifier_position", "last")
     if identifier and not re.fullmatch(r"\d{4}", identifier):
         flash("Enter exactly four digits, or leave the identifier blank.")
+        return redirect(url_for("sources"))
+    if identifier_position not in ("first", "last"):
+        flash("Choose whether the identifier uses the first or last four digits.")
         return redirect(url_for("sources"))
     try:
         client.table("user_sources").update({
             "account_identifier": identifier or None,
+            "account_identifier_position": identifier_position,
         }).eq("id", source_id).eq("user_id", user_id).execute()
         flash("Account identifier updated.")
     except Exception:
@@ -7936,8 +7941,12 @@ def sources():
             return redirect(url_for("sources"))
 
         identifier = (request.form.get("account_identifier") or "").strip()
+        identifier_position = request.form.get("account_identifier_position", "last")
         if identifier and not re.fullmatch(r"\d{4}", identifier):
             flash("Enter exactly four digits, or leave the identifier blank.")
+            return redirect(url_for("sources"))
+        if identifier_position not in ("first", "last"):
+            flash("Choose whether the identifier uses the first or last four digits.")
             return redirect(url_for("sources"))
 
         row = {
@@ -7945,6 +7954,7 @@ def sources():
             "name": name,
             "source_type": source_type,
             "account_identifier": identifier or None,
+            "account_identifier_position": identifier_position,
         }
         bad = False
         if source_type == "savings":
@@ -7982,7 +7992,7 @@ def sources():
             client.table("user_sources").insert(row).execute()
         except Exception as e:
             if "duplicate key" in str(e).lower():
-                flash(f"You already have an account named '{name}'.")
+                flash("An account with this name and identifier already exists.")
             else:
                 flash("Couldn't add that account. Please try again.")
         return redirect(url_for("sources"))
