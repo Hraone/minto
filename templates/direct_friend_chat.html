@@ -88,6 +88,7 @@
   let latestMessage = null;
 
   async function load(older = false, background = false) {
+    if (background && document.visibilityState !== 'visible') return;
     if (loading) return;
     if (older && !hasOlder) return;
     loading = true;
@@ -170,8 +171,32 @@
     } finally { send.disabled = false; input.focus(); }
   });
 
+  let pollTimer = null;
+  function stopPolling() {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+  function startPolling() {
+    stopPolling();
+    if (document.visibilityState === 'visible') {
+      pollTimer = window.setInterval(() => load(false, true), 12000);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      load(false, true);
+      startPolling();
+    } else {
+      stopPolling();
+    }
+  });
+  window.addEventListener('pagehide', stopPolling);
+
   load();
-  window.setInterval(() => load(false, true), 12000);
+  startPolling();
 })();
 </script>
 {% endblock %}
