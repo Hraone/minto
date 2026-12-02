@@ -82,12 +82,12 @@
     var el=document.createElement("span"),dir=slot%2===0?1:-1,w=track.clientWidth;
     el.className="obstacle";el.setAttribute("aria-hidden","true");el.textContent=types[Math.floor(Math.random()*types.length)];lanes[i].appendChild(el);
     var width=el.offsetWidth||32;
-    var x=initial?(slot===0?w*.2:w*.8):(dir>0?-width:w+width);
+    var starts=[.14,.38,.62,.86],x=initial?w*starts[slot]:(dir>0?-width:w+width);
     var item={el:el,lane:i,x:x,direction:dir,base:30+Math.random()*25,wait:0,active:true};
     obstacles.push(item);return item
   }
   function clearObstacles(){obstacles.forEach(function(o){o.el.remove()});obstacles=[]}
-  function setupRoad(){clearObstacles();for(var i=0;i<5;i++){makeObstacle(i,true,0);makeObstacle(i,true,1)}}
+  function setupRoad(){clearObstacles();for(var i=0;i<5;i++){for(var slot=0;slot<4;slot++)makeObstacle(i,true,slot)}}
   function checkCollision(){
     if(playerRow>4)return false;
     var pr=cash.getBoundingClientRect(),cx=pr.left+pr.width/2,cy=pr.top+pr.height/2;
