@@ -394,9 +394,13 @@ def keep_trip_mode_trip_only():
         session.get("user_id")
         and session.get("mode") == "trip"
         and request.endpoint
-        and request.endpoint not in TRIP_MODE_ENDPOINTS
     ):
-        return redirect(url_for("trip_home"))
+        is_authorized_admin_route = (
+            request.endpoint.startswith("admin_")
+            and _is_admin_user_id(session.get("user_id"))
+        )
+        if request.endpoint not in TRIP_MODE_ENDPOINTS and not is_authorized_admin_route:
+            return redirect(url_for("trip_home"))
 
 
 @app.context_processor
