@@ -2215,7 +2215,7 @@
         onclick="toggleNavProfile(event)"
       ><img class="profile-avatar-svg" src="{{ url_for('static', filename='avatars/' ~ (profile_avatar) ~ '.webp') }}?v={{ asset_version }}&amp;account={{ session.get('user_id', '') }}" alt="" aria-hidden="true"></a>
       <div class="nav-dropdown profile-dropdown" id="navProfileMenu" role="menu" hidden>
-        <a role="menuitem" class="{{ 'active' if request.endpoint == 'profile' else '' }}" href="{{ url_for('open_profile') if app_mode == 'trip' else url_for('profile') }}">Profile</a>
+        <a role="menuitem" class="{{ 'active' if request.endpoint == 'profile' else '' }}" href="{{ url_for('profile') }}">Profile</a>
         {% if app_mode != 'trip' %}
         <a role="menuitem" class="{{ 'active' if request.endpoint in ['wishlist', 'update_wishlist_item'] else '' }}" href="{{ url_for('wishlist') }}">Wishlist</a>
         <a role="menuitem" class="{{ 'active' if request.endpoint == 'feedback' else '' }}" href="{{ url_for('feedback') }}">Feedback &amp; Support</a>
