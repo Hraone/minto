@@ -178,7 +178,7 @@ TRIP_MODE_ENDPOINTS = {
     "profile_change_password", "update_browser_push_notifications",
     "update_profile_username", "send_friend_request", "respond_friend_request",
     "remove_minto_friend", "save_friend_sharing_preferences",
-    "logout", "login", "signup", "favicon", "health", "static",
+    "whats_new", "logout", "login", "signup", "favicon", "health", "static",
     "service_worker", "web_manifest", "realtime_token",
 }
 
