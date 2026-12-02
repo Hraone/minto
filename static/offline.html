@@ -72,21 +72,21 @@
   try{var theme=localStorage.getItem("minto-user-theme");if(theme==="light"||theme==="dark")document.documentElement.setAttribute("data-theme",theme)}catch(_){}
   var track=document.getElementById("track"),cash=document.getElementById("cash"),lanes=Array.prototype.slice.call(document.querySelectorAll(".road-lane"));
   var totalNode=document.getElementById("total"),roundNode=document.getElementById("round-info"),gameStatus=document.getElementById("game-status"),gameOver=document.getElementById("game-over"),moveButton=document.getElementById("move");
-  var playerRow=5,banked=0,steps=0,playing=true,lastTime=0,raf=0,obstacles=[],types=["🖥️","🍷","🚲","⛰️","🛍️","🍔","🧾"];
+  var playerRow=5,banked=0,steps=0,playing=true,lastTime=0,raf=0,lastMoveAt=0,obstacles=[],types=["🖥️","🍷","🚲","⛰️","🛍️","🍔","🧾"];
   function rowHeight(){return track.clientHeight/6}
   function placePlayer(){var box=track.getBoundingClientRect(),row=playerRow===5?track.querySelector(".start-lane").getBoundingClientRect():lanes[playerRow].getBoundingClientRect();cash.style.top=(row.top-box.top+row.height/2)+"px"}
   function updateStats(){totalNode.textContent="₹"+banked.toLocaleString("en-IN");roundNode.textContent="Round "+(Math.floor(steps/6)+1)+" · Lane speed "+(1+Math.min(steps,100)*.012).toFixed(1)+"×"}
   function laneSpeed(i){return (0.9+(4-i)*.075+Math.min(steps,100)*.012)}
-  function makeObstacle(i,initial){
-    var el=document.createElement("span"),dir=i%2===0?1:-1,w=track.clientWidth;
+  function makeObstacle(i,initial,slot){
+    var el=document.createElement("span"),dir=slot%2===0?1:-1,w=track.clientWidth;
     el.className="obstacle";el.setAttribute("aria-hidden","true");el.textContent=types[Math.floor(Math.random()*types.length)];lanes[i].appendChild(el);
     var width=el.offsetWidth||32;
-    var x=initial?(dir>0?-width-Math.random()*w*.7:w+Math.random()*w*.7):(dir>0?-width:w+width);
-    var item={el:el,lane:i,x:x,direction:dir,base:30+Math.random()*25,wait:initial?Math.random()*1.8:0,active:!initial};
+    var x=initial?(slot===0?w*.2:w*.8):(dir>0?-width:w+width);
+    var item={el:el,lane:i,x:x,direction:dir,base:30+Math.random()*25,wait:0,active:true};
     obstacles.push(item);return item
   }
   function clearObstacles(){obstacles.forEach(function(o){o.el.remove()});obstacles=[]}
-  function setupRoad(){clearObstacles();for(var i=0;i<5;i++){makeObstacle(i,true);if(Math.random()>.35)makeObstacle(i,true)}}
+  function setupRoad(){clearObstacles();for(var i=0;i<5;i++){makeObstacle(i,true,0);makeObstacle(i,true,1)}}
   function checkCollision(){
     if(playerRow>4)return false;
     var pr=cash.getBoundingClientRect(),cx=pr.left+pr.width/2,cy=pr.top+pr.height/2;
@@ -105,7 +105,7 @@
     placePlayer();updateStats()
   }
   function moveForward(){
-    if(!playing)return;
+    if(!playing)return;var now=performance.now();if(now-lastMoveAt<320)return;lastMoveAt=now;
     if(playerRow===0){bankRound();return}
     playerRow--;steps++;
     var reward=10+Math.floor(steps/12)*2;banked+=reward;
@@ -114,7 +114,7 @@
     if(checkCollision())stopRun()
   }
   function resetRun(){
-    if(raf)cancelAnimationFrame(raf);playerRow=5;banked=0;steps=0;playing=true;lastTime=0;gameOver.classList.remove("show");moveButton.disabled=false;
+    if(raf)cancelAnimationFrame(raf);playerRow=5;banked=0;steps=0;playing=true;lastTime=0;lastMoveAt=0;gameOver.classList.remove("show");moveButton.disabled=false;
     gameStatus.textContent="Tap the road, button, or press ↑ / Space to move.";setupRoad();placePlayer();updateStats();raf=requestAnimationFrame(frame)
   }
   function frame(now){
