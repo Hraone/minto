@@ -181,6 +181,7 @@ TRIP_MODE_ENDPOINTS = {
     # Shared information and chat destinations linked from pages shown in both modes.
     "info", "privacy_policy", "terms_conditions", "whats_new",
     "friend_wishlist_data", "direct_friend_chat", "delete_trip_advance",
+    "passkey_token", "passkey_flag",
     "logout", "login", "signup", "favicon", "health", "static",
     "service_worker", "web_manifest", "realtime_token",
 }
