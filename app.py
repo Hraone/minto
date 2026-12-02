@@ -173,7 +173,7 @@ TRIP_MODE_ENDPOINTS = {
     # Friends is available in Trip mode, so its form handlers must also be
     # allowed here; otherwise POSTs silently redirect to trip_home before
     # the username or friend-request changes can be saved.
-    "update_profile_username", "send_friend_request", "respond_friend_request", "remove_minto_friend", "save_friend_sharing_preferences",
+    "update_profile_username", "send_friend_request", "respond_friend_request", "remove_minto_friend", "save_friend_sharing_preferences", "open_profile",
     "logout", "login", "signup", "favicon", "health", "static",
     "service_worker", "web_manifest", "realtime_token",
 }
@@ -4593,6 +4593,16 @@ def set_mode():
         session["mode"] = mode
         save_mode(get_user_client(), session["user_id"], mode)
     return redirect(home_url())
+
+
+@app.route("/profile/open")
+@login_required
+def open_profile():
+    """Switch from Trip mode before opening the personal Profile page."""
+    if session.get("mode") == "trip":
+        session["mode"] = "personal"
+        save_mode(get_user_client(), session["user_id"], "personal")
+    return redirect(url_for("profile"))
 
 
 @app.route("/trip-home")
