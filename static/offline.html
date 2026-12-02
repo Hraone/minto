@@ -78,6 +78,7 @@
   function updateStats(){totalNode.textContent="₹"+banked.toLocaleString("en-IN");roundNode.textContent="Round "+(Math.floor(steps/6)+1)+" · Lane speed "+(1+Math.min(steps,100)*.012).toFixed(1)+"×"}
   function laneSpeed(i){return (0.9+(4-i)*.075+Math.min(steps,100)*.012)}
   function makeObstacle(i,initial,slot){
+    if(typeof slot!=="number")slot=Math.random()<.5?0:1;
     var el=document.createElement("span"),dir=slot%2===0?1:-1,w=track.clientWidth;
     el.className="obstacle";el.setAttribute("aria-hidden","true");el.textContent=types[Math.floor(Math.random()*types.length)];lanes[i].appendChild(el);
     var width=el.offsetWidth||32;
