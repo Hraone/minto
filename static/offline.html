@@ -74,7 +74,7 @@
   var totalNode=document.getElementById("total"),roundNode=document.getElementById("round-info"),gameStatus=document.getElementById("game-status"),gameOver=document.getElementById("game-over"),moveButton=document.getElementById("move");
   var playerRow=5,banked=0,steps=0,playing=true,lastTime=0,raf=0,obstacles=[],types=["🖥️","🍷","🚲","⛰️","🛍️","🍔","🧾"];
   function rowHeight(){return track.clientHeight/6}
-  function placePlayer(){cash.style.top=((playerRow+.5)*rowHeight())+"px"}
+  function placePlayer(){var box=track.getBoundingClientRect(),row=playerRow===5?track.querySelector(".start-lane").getBoundingClientRect():lanes[playerRow].getBoundingClientRect();cash.style.top=(row.top-box.top+row.height/2)+"px"}
   function updateStats(){totalNode.textContent="₹"+banked.toLocaleString("en-IN");roundNode.textContent="Round "+(Math.floor(steps/6)+1)+" · Lane speed "+(1+Math.min(steps,100)*.012).toFixed(1)+"×"}
   function laneSpeed(i){return (0.9+(4-i)*.075+Math.min(steps,100)*.012)}
   function makeObstacle(i,initial){
