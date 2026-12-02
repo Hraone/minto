@@ -379,7 +379,7 @@
     </div>
 
     <details class="nested-disclosure"><summary>Suggested payments{% if settlements %} · {{ settlements|length }}{% endif %}</summary>
-    {% if settlements %}<ul class="payment-list">{% for s in settlements %}<li class="payment-item"><div class="payment-summary"><span>{% if s.from=="You" %}You pay {{ s.to }}{% elif s.to=="You" %}{{ s.from }} pays you{% else %}{{ s.from }} pays {{ s.to }}{% endif %}</span>{% if s.upi_id %}<div class="trip-upi-actions"><span class="trip-upi-id">UPI <strong>{{ s.upi_id }}</strong></span><button type="button" class="mini-btn" data-copy-upi="{{ s.upi_id }}">Copy UPI ID</button><a class="mini-btn trip-upi-intent" data-upi-intent href="{{ s.upi_pay_url }}" hidden>Pay in UPI app</a></div>{% endif %}</div><span class="payment-amount">{{ s.amount|inr }}</span></li>{% endfor %}</ul>{% else %}<p class="empty-note">Everyone is settled up.</p>{% endif %}</details>
+    {% if settlements %}<ul class="payment-list">{% for s in settlements %}<li class="payment-item"><div class="payment-summary"><span>{% if s.from=="You" %}You pay {{ s.to }}{% elif s.to=="You" %}{{ s.from }} pays you{% else %}{{ s.from }} pays {{ s.to }}{% endif %}</span>{% if s.upi_id %}<div class="trip-upi-actions"><span class="trip-upi-id">UPI <strong>{{ s.upi_id }}</strong></span><button type="button" class="mini-btn" data-copy-upi="{{ s.upi_id }}">Copy UPI ID</button><a class="mini-btn trip-upi-intent" data-upi-intent href="{{ s.upi_pay_url }}" hidden>Pay in UPI app</a><a class="mini-btn trip-upi-intent" data-upi-ios href="{{ s.upi_gpay_url }}" hidden>Pay in Google Pay</a></div>{% endif %}</div><span class="payment-amount">{{ s.amount|inr }}</span></li>{% endfor %}</ul>{% else %}<p class="empty-note">Everyone is settled up.</p>{% endif %}</details>
 
     {% else %}<p class="empty-note">Add an expense to start calculating balances.</p>{% endif %}
 
@@ -596,9 +596,12 @@ document.addEventListener("DOMContentLoaded",toggleSplitBlocks);
 </script>
 <script>
 (() => {
-  if (/Android/i.test(navigator.userAgent)) {
-    document.querySelectorAll("[data-upi-intent]").forEach(link => { link.hidden = false; });
-  }
+  const userAgent = navigator.userAgent || "";
+  const isAndroid = /Android/i.test(userAgent);
+  const isIOS = /iPhone|iPad|iPod/i.test(userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  document.querySelectorAll("[data-upi-intent]").forEach(link => { link.hidden = !isAndroid; });
+  document.querySelectorAll("[data-upi-ios]").forEach(link => { link.hidden = !isIOS; });
   document.addEventListener("click", async event => {
     const button = event.target.closest("[data-copy-upi]");
     if (!button) return;
