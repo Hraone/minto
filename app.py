@@ -170,10 +170,14 @@ TRIP_MODE_ENDPOINTS = {
     "add_trip_settlement", "add_trip_advance", "update_trip_settlement_status", "update_trip_status", "set_mode",
     "accept_trip_expense_share", "reject_trip_expense_share", "reassign_rejected_trip_share",
     "record_trip_settlement_receipt", "linked_transaction", "delete_linked_trip_expense_transaction", "download_trip_report",
-    # Friends is available in Trip mode, so its form handlers must also be
-    # allowed here; otherwise POSTs silently redirect to trip_home before
-    # the username or friend-request changes can be saved.
-    "update_profile_username", "send_friend_request", "respond_friend_request", "remove_minto_friend", "save_friend_sharing_preferences", "open_profile",
+    # The signed-in user's Profile and its settings are available in both
+    # modes. Other Personal finance pages remain blocked while in Trip mode.
+    "profile", "update_profile_name", "update_profile_emoji", "update_profile_contact_sharing",
+    "update_profile_genz_mode", "update_profile_color_theme", "update_profile_theme",
+    "update_daily_expense_notifications", "update_trip_chat_notifications",
+    "profile_change_password", "update_browser_push_notifications",
+    "update_profile_username", "send_friend_request", "respond_friend_request",
+    "remove_minto_friend", "save_friend_sharing_preferences",
     "logout", "login", "signup", "favicon", "health", "static",
     "service_worker", "web_manifest", "realtime_token",
 }
@@ -4593,16 +4597,6 @@ def set_mode():
         session["mode"] = mode
         save_mode(get_user_client(), session["user_id"], mode)
     return redirect(home_url())
-
-
-@app.route("/profile/open")
-@login_required
-def open_profile():
-    """Switch from Trip mode before opening the personal Profile page."""
-    if session.get("mode") == "trip":
-        session["mode"] = "personal"
-        save_mode(get_user_client(), session["user_id"], "personal")
-    return redirect(url_for("profile"))
 
 
 @app.route("/trip-home")
