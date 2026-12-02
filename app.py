@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone, date
 import calendar
 import random
 from email.message import EmailMessage
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 from flask import Flask, render_template, request, redirect, url_for, session, flash, send_from_directory, jsonify, Response, abort
 from supabase import create_client, Client
@@ -2094,6 +2094,8 @@ def profile():
         default_expense_source_id=profile_data.get("default_expense_source_id"),
         contact_phone=profile_data.get("phone") or "",
         share_phone=bool(profile_data.get("share_phone_with_friends")),
+        upi_id=profile_data.get("upi_id") or "",
+        share_upi=bool(profile_data.get("share_upi_with_trip_members")),
         share_email=bool(profile_data.get("share_email_with_friends")),
         daily_expense_notifications_enabled=bool(profile_data.get("daily_expense_notifications_enabled")),
         trip_chat_notifications_enabled=profile_data.get("trip_chat_notifications_enabled") is not False,
@@ -2850,6 +2852,14 @@ def update_profile_contact_sharing():
     phone = (request.form.get("phone") or "").strip()[:32]
     share_phone = request.form.get("share_phone") == "on"
     share_email = request.form.get("share_email") == "on"
+    upi_id = (request.form.get("upi_id") or "").strip().lower()[:100]
+    share_upi = request.form.get("share_upi") == "on" and bool(upi_id)
+    if upi_id and not re.fullmatch(r"[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}", upi_id):
+        error = "Enter a valid UPI ID or leave it blank."
+        if wants_json:
+            return jsonify(ok=False, error=error), 400
+        flash(error)
+        return redirect(url_for("profile"))
     if phone and not re.fullmatch(r"[+0-9() .-]{7,32}", phone):
         if wants_json:
             return jsonify(ok=False, error="Enter a valid phone number or leave it blank."), 400
@@ -2861,15 +2871,17 @@ def update_profile_contact_sharing():
             "phone": phone or None,
             "share_phone_with_friends": share_phone,
             "share_email_with_friends": share_email,
+            "upi_id": upi_id or None,
+            "share_upi_with_trip_members": share_upi,
         }).execute()
         if wants_json:
-            return jsonify(ok=True, message="Contact sharing preferences saved.", phone=phone)
+            return jsonify(ok=True, message="Contact preferences saved.", phone=phone, upi_id=upi_id)
         flash("Contact sharing preferences saved.")
     except Exception:
         app.logger.exception("Could not save friend contact preferences")
         if wants_json:
             return jsonify(ok=False, error="Couldn't save contact preferences. Please try again."), 500
-        flash("Couldn't save contact preferences. Run the contact-sharing SQL migration first.")
+        flash("Couldn't save contact preferences. Run the contact-sharing and trip UPI SQL migrations first.")
     return redirect(url_for("profile"))
 
 
@@ -5831,6 +5843,59 @@ def trip_detail(trip_id):
             "to_member_id": suggestion["to_member_id"],
             "amount": suggestion["amount"],
         })
+    # UPI details are opt-in and are shown only to the person who needs to
+    # pay that participant. Profiles are private under normal user RLS, so the
+    # server-only client reads only opted-in profiles linked to this trip.
+    upi_profiles_by_user = {}
+    service_client = get_service_client()
+    if service_client is not None:
+        try:
+            trip_member_users = (
+                client.table("trip_members")
+                .select("id, user_id")
+                .eq("trip_id", trip_id)
+                .eq("active", True)
+                .execute()
+                .data
+            )
+            user_id_by_member = {
+                row["id"]: row.get("user_id")
+                for row in trip_member_users
+                if row.get("user_id")
+            }
+            linked_user_ids = list(set(user_id_by_member.values()))
+            if linked_user_ids:
+                upi_profiles = (
+                    service_client.table("profiles")
+                    .select("id, upi_id")
+                    .eq("share_upi_with_trip_members", True)
+                    .in_("id", linked_user_ids)
+                    .execute()
+                    .data
+                )
+                upi_profiles_by_user = {
+                    row["id"]: row["upi_id"]
+                    for row in upi_profiles
+                    if row.get("upi_id")
+                }
+        except Exception:
+            app.logger.exception("Could not load opt-in trip UPI details")
+    for suggestion in settlements:
+        if suggestion["from_member_id"] != current_id:
+            continue
+        recipient_user_id = user_id_by_member.get(suggestion["to_member_id"]) if service_client is not None else None
+        upi_id = upi_profiles_by_user.get(recipient_user_id)
+        if not upi_id:
+            continue
+        suggestion["upi_id"] = upi_id
+        suggestion["upi_pay_url"] = "upi://pay?" + urlencode({
+            "pa": upi_id,
+            "pn": suggestion["to"],
+            "am": f'{suggestion["amount"]:.2f}',
+            "cu": "INR",
+            "tn": "Minto trip settlement",
+        })
+
     for row in settlement_rows:
         from_member = member_by_id.get(row.get("from_member_id"), {})
         to_member = member_by_id.get(row.get("to_member_id"), {})
