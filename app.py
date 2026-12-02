@@ -5893,13 +5893,15 @@ def trip_detail(trip_id):
         if not upi_id:
             continue
         suggestion["upi_id"] = upi_id
-        suggestion["upi_pay_url"] = "upi://pay?" + urlencode({
+        upi_params = urlencode({
             "pa": upi_id,
             "pn": suggestion["to"],
             "am": f'{suggestion["amount"]:.2f}',
             "cu": "INR",
             "tn": "Minto trip settlement",
         })
+        suggestion["upi_pay_url"] = "upi://pay?" + upi_params
+        suggestion["upi_gpay_url"] = "gpay://upi/pay?" + upi_params
 
     for row in settlement_rows:
         from_member = member_by_id.get(row.get("from_member_id"), {})
