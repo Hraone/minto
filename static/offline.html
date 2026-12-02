@@ -10,44 +10,38 @@
     [data-theme="light"]{color-scheme:light;--bg:#f5f7f5;--surface:#fff;--text:#202720;--muted:#68736c;--line:#d7e0d9;--accent:#34765b}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Arial,sans-serif;display:flex;flex-direction:column}
-    header{height:66px;display:flex;align-items:center;gap:10px;padding:0 22px;border-bottom:1px solid var(--line)}
+    header{height:62px;display:flex;align-items:center;gap:10px;padding:0 22px;border-bottom:1px solid var(--line)}
     .brand-mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:#14251b;display:grid;place-items:center;font-weight:900}
     .brand{font-size:20px;font-weight:800;letter-spacing:-.04em}
-    main{width:min(440px,100%);margin:auto;padding:28px 18px 36px;text-align:center}
-    .offline-icon{width:48px;height:48px;margin:0 auto 16px;color:var(--muted)}
-    h1{font-size:26px;letter-spacing:-.04em;margin:0 0 8px}
-    .intro{margin:0 auto 22px;max-width:340px;color:var(--muted);font-size:14px;line-height:1.55}
+    main{width:min(460px,100%);margin:auto;padding:25px 16px 30px;text-align:center}
+    .offline-icon{width:42px;height:42px;margin:0 auto 12px;color:var(--muted)}
+    h1{font-size:25px;letter-spacing:-.04em;margin:0 0 7px}
+    .intro{margin:0 auto 18px;max-width:350px;color:var(--muted);font-size:14px;line-height:1.5}
     .game{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;text-align:left}
     .game-head,.game-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
     .game-title{font-size:14px;font-weight:800}
-    .total{font-size:13px;color:var(--accent);font-weight:800}
-    .hint{margin:7px 0 10px;color:var(--muted);font-size:12px;line-height:1.45}
-    .game-board{height:252px;position:relative}
-    .road{height:210px;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));position:relative;overflow:hidden;border-radius:10px 10px 0 0;background:#343b45;border:1px solid #58616d;border-bottom:0;touch-action:manipulation;cursor:pointer}
-    .game-start-zone{height:42px;display:flex;align-items:center;justify-content:flex-start;padding:0 9px;border:1px dashed var(--line);border-radius:0 0 9px 9px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.08em}
-    .road{background:linear-gradient(90deg,#263c32 0 5%,#343d48 5% 95%,#263c32 95%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.06)}
-    .road:before,.road:after{content:"";position:absolute;z-index:1;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#e7dcae 0 12px,transparent 12px 23px);opacity:.7;pointer-events:none}
-    .road:before{top:0}.road:after{bottom:0}
-    .lane{position:relative;height:auto;min-height:0;background:repeating-linear-gradient(90deg,transparent 0 26px,rgba(255,255,255,.035) 26px 29px);border-bottom:2px dashed rgba(255,255,255,.55)}
-    .obstacle{position:absolute;top:50%;z-index:2;display:grid;place-items:center;line-height:1;will-change:left;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
-    .vacuum{width:52px;height:29px;margin-top:-14px;border-radius:16px;background:linear-gradient(180deg,#e5ebef 0 35%,#697783 36%);border:2px solid #b8c3cc}
-    .vacuum:before{content:"";position:absolute;width:14px;height:14px;left:17px;top:4px;border:3px solid #29343d;border-radius:50%;background:#9baab7}
-    .vacuum:after{content:"";position:absolute;width:7px;height:4px;left:5px;bottom:-4px;border-radius:4px;background:#111820;box-shadow:34px 0 #111820}
-    .ball{width:31px;height:31px;margin-top:-15px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff8 0 8%,#f2b84b 10% 35%,#df765f 75%);border:2px solid #f5d28b}
-    .sneaker{width:42px;height:30px;margin-top:-15px;font-size:30px}
-    .ps5{width:27px;height:48px;margin-top:-24px;border-radius:7px 4px 5px 7px;background:linear-gradient(90deg,#f5f7f8 0 34%,#d6dce1 35% 48%,#f8fafb 49%);border:1px solid #aeb9c2;box-shadow:inset -3px 0 0 #c2cbd2}
-    .ps5:before{content:"";position:absolute;left:8px;top:4px;bottom:4px;width:4px;border-radius:4px;background:#26313b}
-    .ps5:after{content:"";position:absolute;right:-4px;top:10px;width:4px;height:27px;border-radius:0 4px 4px 0;background:#b7c1c9}
-    .gamepad{width:42px;height:25px;margin-top:-12px;font-size:28px}
-    @media(max-width:480px){.vacuum{transform:scale(.9)}.sneaker{font-size:27px}.ps5{transform:scale(.9)}}
-    .game-over{position:absolute;inset:0;z-index:4;display:none;place-items:center;background:rgba(20,24,30,.82);color:#fff;text-align:center;padding:16px;font-weight:800}
-    .game-over.show{display:grid}
-    .game-over span{display:block;font-size:13px;font-weight:500;color:#d4d9e0;margin-top:6px}
-    .cash-player{position:absolute;z-index:3;left:50%;bottom:0;width:42px;height:42px;display:grid;place-items:center;font-size:36px;line-height:1;transform:translateX(-50%);transition:bottom .13s ease-out;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55));pointer-events:none}
+    .stat{font-size:12px;color:var(--accent);font-weight:800}
+    .hint{margin:7px 0 11px;color:var(--muted);font-size:12px;line-height:1.45}
+    .wallet{height:43px;display:flex;align-items:center;gap:9px;padding:0 10px;margin-bottom:7px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+    .wallet-icon{font-size:24px}.wallet-copy{font-size:11px;color:var(--muted)}.wallet-copy strong{display:block;color:var(--text);font-size:12px}.wallet-arrow{margin-left:auto;color:var(--accent);font-size:19px;font-weight:900}
+    .track{height:264px;position:relative;display:grid;grid-template-rows:repeat(5,minmax(0,1fr)) 34px;overflow:hidden;border:1px solid #58616d;border-radius:10px;background:#303945;touch-action:manipulation;cursor:pointer}
+    .road-lane{position:relative;min-height:0;border-bottom:2px dashed rgba(255,255,255,.48);background:repeating-linear-gradient(90deg,transparent 0 28px,rgba(255,255,255,.035) 28px 31px)}
+    .road-lane:first-child{border-top:4px solid transparent}
+    .road-lane:before,.road-lane:after{content:"";position:absolute;top:0;bottom:0;width:5px;z-index:1;background:repeating-linear-gradient(180deg,#e7dcae 0 10px,transparent 10px 20px);opacity:.65;pointer-events:none}
+    .road-lane:before{left:0}.road-lane:after{right:0}
+    .start-lane{display:flex;align-items:center;padding:0 10px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em;background:#202a25;border-top:2px solid #63786a}
+    .obstacle{position:absolute;top:50%;z-index:2;display:block;font-size:27px;line-height:1;transform:translateY(-50%);filter:drop-shadow(0 2px 3px #0008);will-change:left}
+    .cash-player{position:absolute;z-index:3;left:50%;width:38px;height:38px;display:grid;place-items:center;font-size:32px;line-height:1;transform:translate(-50%,-50%);transition:top .12s ease-out;filter:drop-shadow(0 3px 3px #0009);pointer-events:none}
+    .game-over{position:absolute;inset:0;z-index:4;display:none;place-items:center;background:rgba(20,24,30,.86);color:#fff;text-align:center;padding:16px;font-weight:800}
+    .game-over.show{display:grid}.game-over span{display:block;font-size:13px;font-weight:500;color:#d4d9e0;margin-top:6px}
     .game-foot{margin-top:10px}
-    #move{border:0;border-radius:7px;background:var(--accent);color:#14251b;padding:9px 14px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
-    .status{min-height:18px;margin:12px 0 0;color:var(--muted);font-size:12px;text-align:center}
-    button:focus-visible,.road:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    button{border:0;border-radius:7px;background:var(--accent);color:#14251b;padding:9px 14px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.55;cursor:default}
+    .secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
+    .status{min-height:18px;margin:11px 0 0;color:var(--muted);font-size:12px;text-align:center}
+    .game-note{margin:8px 0 0;text-align:center;color:var(--muted);font-size:10px;line-height:1.4}
+    button:focus-visible,.track:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    @media(max-width:380px){.track{height:240px}.game{padding:12px}.stat{font-size:11px}}
     @media(prefers-reduced-motion:reduce){.cash-player{transition:none}}
   </style>
 </head>
@@ -56,41 +50,102 @@
   <main>
     <svg class="offline-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M7 18a26 26 0 0 1 34 0M13 25a17 17 0 0 1 12-5M20 32a7 7 0 0 1 5-2"/><path d="M8 8l32 32"/></svg>
     <h1>You're offline</h1>
-    <p class="intro">Minto couldn't reach the internet. Your saved account data hasn't been changed. While you reconnect, guide your cash to the wallet.</p>
-    <section class="game" aria-label="Cash to wallet mini game">
-      <div class="game-head"><span class="game-title">Cash run</span><span class="total">Collected: <span id="total">₹0</span></span></div>
-      <p class="hint">Dodge obstacles across all five lanes. Every jump earns ₹10 and makes the obstacles faster. Reach your wallet to bank your cash.</p>
-      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 0 8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)"><span style="font-size:27px">👛</span><span style="font-size:12px"><strong style="display:block">Your wallet</strong><span style="color:var(--muted)">Reach the top to bank your cash</span></span><span style="margin-left:auto;color:var(--accent);font-size:20px">↑</span></div>
-      <div class="game-board">
-        <div class="road" id="road" role="button" tabindex="0" aria-label="Tap to move the cash up one lane"><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="game-over" id="game-over" role="status"><div>Oops! The cash got caught.<span id="game-over-detail">Your run is over.</span><button id="restart" type="button" style="margin-top:12px;border:0;border-radius:7px;background:var(--accent);color:#14251b;padding:9px 14px;font:inherit;font-weight:800">Play again</button></div></div></div>
-        <div class="game-start-zone" aria-hidden="true">START</div>
+    <p class="intro">Minto couldn't reach the internet. Your account data is safe. Play a quick cash run while you reconnect.</p>
+    <section class="game" aria-label="Cash run game">
+      <div class="game-head"><span class="game-title">Cash run</span><span class="stat">Game cash: <span id="total">₹0</span></span></div>
+      <p class="hint">Cross five roads, dodge the money wasters, then reach your wallet to bank the round and go again.</p>
+      <div class="wallet"><span class="wallet-icon" aria-hidden="true">👛</span><span class="wallet-copy"><strong>Wallet</strong>Bank your run here</span><span class="wallet-arrow" aria-hidden="true">↑</span></div>
+      <div class="track" id="track" role="button" tabindex="0" aria-label="Tap or press the up arrow to move one lane forward">
+        <div class="road-lane" data-lane="0"></div><div class="road-lane" data-lane="1"></div><div class="road-lane" data-lane="2"></div><div class="road-lane" data-lane="3"></div><div class="road-lane" data-lane="4"></div><div class="start-lane">START</div>
         <span class="cash-player" id="cash" aria-hidden="true">💵</span>
+        <div class="game-over" id="game-over" role="status"><div>Run over<span id="game-over-detail">The cash got caught.</span><button id="restart" type="button" style="margin-top:12px">Run again</button></div></div>
       </div>
-      <div class="game-foot"><span class="total" id="next">Level 1 · Speed 1.0×</span><button id="move" type="button">Move up ↑</button></div>
-      <p class="hint" id="game-status" aria-live="polite">Tap the road or Move up. Avoid the obstacles.</p>
+      <div class="game-foot"><span class="stat" id="round-info">Round 1 · Lane speed 1.0×</span><button id="move" type="button">Move up ↑</button></div>
+      <p class="hint" id="game-status" aria-live="polite">Tap the road, button, or press ↑ / Space to move.</p>
+      <p class="game-note">Game points only. They never change your Minto balance or real money.</p>
     </section>
-    <div class="status" id="status" role="status" aria-live="polite">The game works without an internet connection.</div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <button class="secondary" id="retry" type="button" style="margin-top:10px">Try again</button>
   </main>
   <script>
 (function(){
-try{var t=localStorage.getItem("minto-user-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}
-var road=document.getElementById("road"),cash=document.getElementById("cash"),lanes=Array.prototype.slice.call(document.querySelectorAll(".lane"));
-var totalNode=document.getElementById("total"),nextNode=document.getElementById("next"),gameStatus=document.getElementById("game-status"),gameOver=document.getElementById("game-over"),moveButton=document.getElementById("move"),restartButton=document.getElementById("restart");
-var lane=5,score=0,steps=0,speed=1,playing=true,lastTime=0,obstacles=[];
-function makeObstacle(n,d,x,type,base){var el=document.createElement("span");el.className="obstacle "+type;if(type==="sneaker")el.textContent="👟";if(type==="gamepad")el.textContent="🎮";lanes[n].appendChild(el);return {el:el,lane:n,x:x,direction:d,base:base}}
-function render(o){o.el.style.left=o.x+"px"}
-function setup(){obstacles.forEach(function(o){o.el.remove()});obstacles=[];var w=road.clientWidth||360;[[0,1,-65,"vacuum",95],[0,1,w*.55,"ball",112],[1,-1,w*.72,"sneaker",108],[1,-1,w*.12,"ps5",92],[2,1,-90,"ball",118],[2,1,w*.58,"ps5",100],[3,-1,w*.82,"gamepad",105],[3,-1,w*.22,"vacuum",96],[4,1,-85,"ps5",98],[4,-1,w*.68,"vacuum",106]].forEach(function(x){var o=makeObstacle.apply(null,x);if(o.lane===4){o.startDelay=2.5;o.x=o.direction>0?-o.el.offsetWidth:w+o.el.offsetWidth;o.el.style.visibility="hidden"}obstacles.push(o)});obstacles.forEach(render)}
-function place(){var laneHeight=road.clientHeight/lanes.length;cash.style.bottom=(lane>=5?0:(5-lane)*laneHeight)+"px"}
-function labels(){totalNode.textContent="₹"+score.toLocaleString("en-IN");nextNode.textContent="Level "+(Math.floor(steps/5)+1)+" · Speed "+speed.toFixed(1)+"×"}
-function finish(){if(!playing)return;playing=false;gameOver.classList.add("show");moveButton.disabled=true;moveButton.style.opacity=".55";document.getElementById("game-over-detail").textContent="You collected ₹"+score.toLocaleString("en-IN")+". Try another run.";gameStatus.textContent="Collision! Your run is over."}
-function hit(){if(!playing||lane>=4)return;var p=cash.getBoundingClientRect(),px=p.left+p.width/2,py=p.top+p.height/2;for(var i=0;i<obstacles.length;i++){var o=obstacles[i];if(o.lane!==lane)continue;var r=o.el.getBoundingClientRect();if(Math.abs(px-(r.left+r.width/2))<(p.width+r.width)/2-7&&Math.abs(py-(r.top+r.height/2))<(p.height+r.height)/2-5){finish();return}}}
-function move(){if(!playing)return;lane--;steps++;score+=10;speed=Math.min(1+steps*.15,4.5);if(lane<0){lane=5;gameStatus.textContent="Cash banked! ₹"+score.toLocaleString("en-IN")+" collected. Another run starts with faster obstacles."}else gameStatus.textContent="Safe jump! +₹10. Obstacles are faster now: "+speed.toFixed(1)+"×.";place();labels();hit()}
-function reset(){lane=5;score=0;steps=0;speed=1;playing=true;lastTime=0;gameOver.classList.remove("show");moveButton.disabled=false;moveButton.style.opacity="";gameStatus.textContent="Ready? Move the cash toward your wallet. Use ↑ or Space.";setup();place();labels()}
-function tick(t){if(!lastTime)lastTime=t;var dt=Math.min((t-lastTime)/1000,.05);lastTime=t;if(playing){var w=road.clientWidth;obstacles.forEach(function(o){var ow=o.el.offsetWidth;if(o.startDelay>0){o.startDelay-=dt;if(o.startDelay>0)return;o.el.style.visibility="visible";o.x=o.direction>0?-ow:w+ow}o.x+=o.direction*o.base*speed*dt;if(o.direction>0&&o.x>w+ow)o.x=-ow;if(o.direction<0&&o.x<-ow)o.x=w+ow;render(o)});hit()}requestAnimationFrame(tick)}
-moveButton.addEventListener("click",move);road.addEventListener("click",function(e){if(e.target.closest("button"))return;move()});restartButton.addEventListener("click",function(e){e.stopPropagation();reset()});window.addEventListener("keydown",function(e){if(e.defaultPrevented)return;var target=e.target;if(target!==document.body&&target!==road)return;if(e.key==="Enter"&&target!==road)return;if(e.key==="ArrowUp"||e.code==="Space"||e.key==="Enter"){e.preventDefault();move()}});window.addEventListener("resize",function(){if(playing)setup()});
-document.getElementById("status").textContent=navigator.onLine?"Connection may be unstable. Tap Try again when ready.":"The game works without an internet connection.";var retry=document.createElement("button");retry.id="retry";retry.type="button";retry.textContent="Try again";retry.style.cssText="margin-top:12px;padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer";document.querySelector("main").appendChild(retry);retry.addEventListener("click",function(){if(!navigator.onLine){document.getElementById("status").textContent="Still offline. Keep playing while you wait.";return}location.href="/"});window.addEventListener("online",function(){document.getElementById("status").textContent="You are back online. Tap Try again to return to Minto."});window.addEventListener("offline",function(){document.getElementById("status").textContent="Connection lost. The game still works offline."});
-reset();requestAnimationFrame(tick);
+  try{var theme=localStorage.getItem("minto-user-theme");if(theme==="light"||theme==="dark")document.documentElement.setAttribute("data-theme",theme)}catch(_){}
+  var track=document.getElementById("track"),cash=document.getElementById("cash"),lanes=Array.prototype.slice.call(document.querySelectorAll(".road-lane"));
+  var totalNode=document.getElementById("total"),roundNode=document.getElementById("round-info"),gameStatus=document.getElementById("game-status"),gameOver=document.getElementById("game-over"),moveButton=document.getElementById("move");
+  var playerRow=5,banked=0,steps=0,playing=true,lastTime=0,raf=0,obstacles=[],types=["🖥️","🍷","🚲","⛰️","🛍️","🍔","🧾"];
+  function rowHeight(){return track.clientHeight/6}
+  function placePlayer(){cash.style.top=((playerRow+.5)*rowHeight())+"px"}
+  function updateStats(){totalNode.textContent="₹"+banked.toLocaleString("en-IN");roundNode.textContent="Round "+(Math.floor(steps/5)+1)+" · Lane speed "+(1+Math.min(steps,100)*.012).toFixed(1)+"×"}
+  function laneSpeed(i){return (0.9+i*.075+Math.min(steps,100)*.012)}
+  function makeObstacle(i,initial){
+    var el=document.createElement("span"),dir=i%2===0?1:-1,w=track.clientWidth;
+    el.className="obstacle";el.setAttribute("aria-hidden","true");el.textContent=types[Math.floor(Math.random()*types.length)];lanes[i].appendChild(el);
+    var width=el.offsetWidth||32;
+    var x=initial?(dir>0?-width-Math.random()*w*.7:w+Math.random()*w*.7):(dir>0?-width:w+width);
+    var item={el:el,lane:i,x:x,direction:dir,base:30+Math.random()*25,wait:initial?Math.random()*1.8:0,active:!initial};
+    obstacles.push(item);return item
+  }
+  function clearObstacles(){obstacles.forEach(function(o){o.el.remove()});obstacles=[]}
+  function setupRoad(){clearObstacles();for(var i=0;i<5;i++){makeObstacle(i,true);if(Math.random()>.35)makeObstacle(i,true)}}
+  function checkCollision(){
+    if(playerRow>4)return false;
+    var pr=cash.getBoundingClientRect(),cx=pr.left+pr.width/2,cy=pr.top+pr.height/2;
+    for(var i=0;i<obstacles.length;i++){var o=obstacles[i];if(!o.active||o.lane!==playerRow)continue;var r=o.el.getBoundingClientRect();if(Math.abs(cx-(r.left+r.width/2))<(pr.width+r.width)/2-9&&Math.abs(cy-(r.top+r.height/2))<(pr.height+r.height)/2-7)return true}
+    return false
+  }
+  function stopRun(){
+    if(!playing)return;playing=false;if(raf)cancelAnimationFrame(raf);raf=0;moveButton.disabled=true;gameOver.classList.add("show");
+    document.getElementById("game-over-detail").textContent="You banked ₹"+banked.toLocaleString("en-IN")+" in "+Math.floor(steps/5)+" round"+(Math.floor(steps/5)===1?"":"s")+". Try another run.";
+    gameStatus.textContent="A money waster caught the cash. Your game run ended."
+  }
+  function bankRound(){
+    var round=Math.floor(steps/5)+1,reward=10+Math.floor(steps/12)*2;
+    banked+=reward;steps+=1;playerRow=5;setupRoad();
+    gameStatus.textContent="Round "+round+" banked: +₹"+reward+". Next round is a little faster.";
+    placePlayer();updateStats()
+  }
+  function moveForward(){
+    if(!playing)return;
+    if(playerRow===0){bankRound();return}
+    playerRow--;steps++;
+    var reward=10+Math.floor(steps/12)*2;banked+=reward;
+    placePlayer();updateStats();
+    gameStatus.textContent="Safe crossing: +₹"+reward+". Keep moving toward your wallet.";
+    if(checkCollision())stopRun()
+  }
+  function resetRun(){
+    if(raf)cancelAnimationFrame(raf);playerRow=5;banked=0;steps=0;playing=true;lastTime=0;gameOver.classList.remove("show");moveButton.disabled=false;
+    gameStatus.textContent="Tap the road, button, or press ↑ / Space to move.";setupRoad();placePlayer();updateStats();raf=requestAnimationFrame(frame)
+  }
+  function frame(now){
+    if(!playing||document.hidden){raf=0;return}
+    if(!lastTime)lastTime=now;var dt=Math.min((now-lastTime)/1000,.05);lastTime=now,w=track.clientWidth;
+    obstacles.forEach(function(o){
+      if(!o.active){o.wait-=dt;if(o.wait>0)return;o.active=true;o.x=o.direction>0?-o.el.offsetWidth:w+o.el.offsetWidth}
+      o.x+=o.direction*o.base*laneSpeed(o.lane)*dt;
+      if(o.direction>0&&o.x>w+o.el.offsetWidth){o.el.remove();makeObstacle(o.lane,false);obstacles.splice(obstacles.indexOf(o),1);return}
+      if(o.direction<0&&o.x<-o.el.offsetWidth){o.el.remove();makeObstacle(o.lane,false);obstacles.splice(obstacles.indexOf(o),1);return}
+      o.el.style.left=o.x+"px"
+    });
+    if(checkCollision()){stopRun();return}
+    raf=requestAnimationFrame(frame)
+  }
+  moveButton.addEventListener("click",moveForward);
+  track.addEventListener("click",function(e){if(e.target.closest("button"))return;moveForward()});
+  document.getElementById("restart").addEventListener("click",function(e){e.stopPropagation();resetRun()});
+  window.addEventListener("keydown",function(e){
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
+    var target=e.target;if(target!==document.body&&target!==track)return;
+    if(e.key==="ArrowUp"||e.code==="Space"){e.preventDefault();moveForward()}
+  });
+  window.addEventListener("resize",function(){placePlayer();obstacles.forEach(function(o){o.el.style.left=o.x+"px"})});
+  document.addEventListener("visibilitychange",function(){if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0}else if(playing){lastTime=0;raf=requestAnimationFrame(frame)}});
+  var status=document.getElementById("status");
+  function connection(){status.textContent=navigator.onLine?"Connection may be unstable. Tap Try again when ready.":"The game works without an internet connection."}
+  document.getElementById("retry").addEventListener("click",function(){if(navigator.onLine)location.href="/";else status.textContent="Still offline. Keep playing while you wait."});
+  window.addEventListener("online",connection);window.addEventListener("offline",connection);
+  connection();resetRun()
 })();
-</script>
+  </script>
 </body>
 </html>
