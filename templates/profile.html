@@ -1965,6 +1965,10 @@
             <input id="edit-profile-phone" name="phone" type="tel" value="{{ contact_phone }}" maxlength="32" autocomplete="tel" placeholder="+91 98765 43210">
             <label class="edit-profile-check"><input type="checkbox" name="share_phone" {% if share_phone %}checked{% endif %}> Share my phone number with accepted friends</label>
             <label class="edit-profile-check"><input type="checkbox" name="share_email" {% if share_email %}checked{% endif %}> Share my account email with accepted friends</label>
+            <label for="edit-profile-upi">UPI ID</label>
+            <input id="edit-profile-upi" name="upi_id" type="text" value="{{ upi_id }}" maxlength="100" autocomplete="off" placeholder="name@bank">
+            <label class="edit-profile-check"><input type="checkbox" name="share_upi" {% if share_upi %}checked{% endif %}> Share my UPI ID with trip members</label>
+            <p class="profile-email" style="margin:0 0 12px;">Trip members can see it when they owe you. Payments are sent in your UPI app.</p>
             <div class="profile-modal-actions"><button type="submit" class="profile-save">Save contact details</button></div>
             <p class="profile-save-status" data-save-status role="status" aria-live="polite" hidden></p>
           </form>
