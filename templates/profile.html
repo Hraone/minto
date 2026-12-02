@@ -2473,6 +2473,7 @@
   <section class="profile-card profile-links-card">
     <div class="profile-section-heading"><h2>Shortcuts</h2><p>Quick access to tools and account settings.</p></div>
     <div class="profile-links">
+      {% if app_mode != 'trip' %}
       <a href="{{ url_for('reports') }}">Download a report</a>
       <a href="{{ url_for('budgets') }}">Category budgets</a>
       <a href="{{ url_for('monthly_finance_audit') }}">Monthly Finance Audit</a>
@@ -2481,6 +2482,7 @@
         <span>Protected Net Worth</span>
         <small>Private</small>
       </a>
+      {% endif %}
       <a href="{{ url_for('info') }}" class="profile-link-row">
         <span>Face ID or fingerprint login</span>
         <small class="{{ 'on' if biometric_enabled else '' }}">{{ 'On' if biometric_enabled else 'Off' }}</small>

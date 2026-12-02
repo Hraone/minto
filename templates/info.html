@@ -382,8 +382,13 @@
 
   <div class="about-actions">
     {% if session.get('user_id') %}
-    <a class="about-primary" href="{{ url_for('entry') }}">Add an entry</a>
-    <a class="about-secondary" href="{{ url_for('dashboard') }}">View Overview</a>
+      {% if app_mode == 'trip' %}
+      <a class="about-primary" href="{{ url_for('trips') }}">View Trips</a>
+      <a class="about-secondary" href="{{ url_for('trip_home') }}">Open Current Trip</a>
+      {% else %}
+      <a class="about-primary" href="{{ url_for('entry') }}">Add an entry</a>
+      <a class="about-secondary" href="{{ url_for('dashboard') }}">View Overview</a>
+      {% endif %}
     {% else %}
     <a class="about-primary" href="{{ url_for('signup') }}">Create account</a>
     <a class="about-secondary" href="{{ url_for('login') }}">Log in</a>

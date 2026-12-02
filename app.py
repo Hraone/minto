@@ -178,7 +178,11 @@ TRIP_MODE_ENDPOINTS = {
     "profile_change_password", "update_browser_push_notifications",
     "update_profile_username", "send_friend_request", "respond_friend_request",
     "remove_minto_friend", "save_friend_sharing_preferences",
-    "whats_new", "logout", "login", "signup", "favicon", "health", "static",
+    # Shared information and chat destinations linked from pages shown in both modes.
+    "info", "privacy_policy", "terms_conditions", "whats_new",
+    "friend_wishlist_data", "direct_friend_chat", "delete_trip_advance",
+    "passkey_token", "passkey_flag",
+    "logout", "login", "signup", "favicon", "health", "static",
     "service_worker", "web_manifest", "realtime_token",
 }
 
