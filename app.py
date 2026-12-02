@@ -5847,6 +5847,7 @@ def trip_detail(trip_id):
     # pay that participant. Profiles are private under normal user RLS, so the
     # server-only client reads only opted-in profiles linked to this trip.
     upi_profiles_by_user = {}
+    user_id_by_member = {}
     service_client = get_service_client()
     if service_client is not None:
         try:
