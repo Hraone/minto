@@ -178,6 +178,11 @@
   .net-positive{color:var(--positive);font-weight:700}.net-negative{color:var(--negative);font-weight:700}.net-zero{color:var(--muted-2)}
   .payment-list,.expense-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
   .payment-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:1px solid var(--surface-subtle-border);border-radius:12px;background:var(--surface-subtle);font-size:13.5px;font-weight:600}
+  .payment-summary{display:flex;flex-direction:column;gap:7px;min-width:0}
+  .trip-upi-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .trip-upi-id{font-size:12px;color:var(--muted-2);overflow-wrap:anywhere}
+  .trip-upi-id strong{color:var(--text);font-weight:700}
+  .trip-upi-actions .mini-btn{width:auto;margin:0;padding:5px 9px;font-size:11px}
   .payment-amount,.expense-amount{flex-shrink:0;font-weight:800;font-variant-numeric:tabular-nums}
   .settlement-controls{margin-top:14px;padding-top:14px;border-top:1px solid var(--surface-subtle-border)}
   .settlement-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--surface-subtle-border)}
@@ -374,7 +379,7 @@
     </div>
 
     <details class="nested-disclosure"><summary>Suggested payments{% if settlements %} · {{ settlements|length }}{% endif %}</summary>
-    {% if settlements %}<ul class="payment-list">{% for s in settlements %}<li class="payment-item"><span>{% if s.from=="You" %}You pay {{ s.to }}{% elif s.to=="You" %}{{ s.from }} pays you{% else %}{{ s.from }} pays {{ s.to }}{% endif %}</span><span class="payment-amount">{{ s.amount|inr }}</span></li>{% endfor %}</ul>{% else %}<p class="empty-note">Everyone is settled up.</p>{% endif %}</details>
+    {% if settlements %}<ul class="payment-list">{% for s in settlements %}<li class="payment-item"><div class="payment-summary"><span>{% if s.from=="You" %}You pay {{ s.to }}{% elif s.to=="You" %}{{ s.from }} pays you{% else %}{{ s.from }} pays {{ s.to }}{% endif %}</span>{% if s.upi_id %}<div class="trip-upi-actions"><span class="trip-upi-id">UPI <strong>{{ s.upi_id }}</strong></span><button type="button" class="mini-btn" data-copy-upi="{{ s.upi_id }}">Copy UPI ID</button><a class="mini-btn trip-upi-intent" data-upi-intent href="{{ s.upi_pay_url }}" hidden>Pay in UPI app</a></div>{% endif %}</div><span class="payment-amount">{{ s.amount|inr }}</span></li>{% endfor %}</ul>{% else %}<p class="empty-note">Everyone is settled up.</p>{% endif %}</details>
 
     {% else %}<p class="empty-note">Add an expense to start calculating balances.</p>{% endif %}
 
@@ -587,6 +592,25 @@ document.addEventListener("DOMContentLoaded",toggleSplitBlocks);
     }
   });
   window.addEventListener('pagehide', stopPolling);
+})();
+</script>
+<script>
+(() => {
+  if (/Android/i.test(navigator.userAgent)) {
+    document.querySelectorAll("[data-upi-intent]").forEach(link => { link.hidden = false; });
+  }
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-copy-upi]");
+    if (!button) return;
+    try {
+      await navigator.clipboard.writeText(button.dataset.copyUpi);
+      const original = button.textContent;
+      button.textContent = "Copied";
+      window.setTimeout(() => { button.textContent = original; }, 1600);
+    } catch (_) {
+      button.textContent = "Copy unavailable";
+    }
+  });
 })();
 </script>
 {% endblock %}
