@@ -582,7 +582,7 @@
           <div class="source-info">
             <div class="source-icon">₹</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_display_name(s) }}</div>
               <div class="source-type">cash{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
@@ -632,7 +632,7 @@
           <div class="source-info">
             <div class="source-icon">₹</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_display_name(s) }}</div>
               <div class="source-type">bank{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
@@ -686,7 +686,7 @@
           <div class="source-info">
             <div class="source-icon">CC</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_display_name(s) }}</div>
               <div class="source-type">card{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
