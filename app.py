@@ -8151,6 +8151,44 @@ def account_display_name(source):
     return f"{name} · {masked}"
 
 
+def _apply_duplicate_account_labels(rows, client, user_id):
+    """Decorate transaction relations for exported and emailed reports."""
+    try:
+        accounts = (
+            client.table("user_sources")
+            .select("id,name,account_identifier,account_identifier_position")
+            .eq("user_id", user_id)
+            .execute()
+            .data or []
+        )
+    except Exception:
+        app.logger.exception("Could not load account labels for report output")
+        return rows
+
+    counts = defaultdict(int)
+    for account in accounts:
+        key = str(account.get("name") or "").strip().casefold()
+        if key:
+            counts[key] += 1
+    identifiers = {str(account.get("id")): account for account in accounts}
+    decorated = []
+    for row in rows:
+        item = dict(row)
+        source = item.get("user_sources")
+        if isinstance(source, dict) and source.get("name"):
+            source = dict(source)
+            stored = identifiers.get(str(source.get("id")))
+            if stored and counts.get(str(source.get("name") or "").strip().casefold(), 0) > 1:
+                digits = str(source.get("account_identifier") or stored.get("account_identifier") or "").strip()
+                if re.fullmatch(r"\\d{4}", digits):
+                    position = source.get("account_identifier_position") or stored.get("account_identifier_position")
+                    masked = digits + "••••" if position == "first" else "•••• " + digits
+                    source["name"] = f'{source["name"]} · {masked}'
+            item["user_sources"] = source
+        decorated.append(item)
+    return decorated
+
+
 @app.template_filter("inr")
 def inr_filter(value):
     """12345.6 -> ₹12,345.60 (Indian digit grouping, sign in front)."""
