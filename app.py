@@ -2121,7 +2121,7 @@ def profile():
     try:
         expense_accounts = (
             client.table("user_sources")
-            .select("id,name,source_type")
+            .select("id,name,source_type,account_identifier,account_identifier_position")
             .eq("active", True)
             .order("name")
             .execute()
@@ -7374,7 +7374,7 @@ def fixed_expenses():
     fixed_incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     all_sources = (
         client.table("user_sources")
-        .select("id, name, source_type")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
         .eq("user_id", user_id)
         .eq("active", True)
         .in_("source_type", ["savings", "cash", "credit_card"])
