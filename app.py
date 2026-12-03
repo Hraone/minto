@@ -7835,7 +7835,7 @@ def fixed_reminders():
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     all_account_rows = (
         client.table("user_sources")
-        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .select("id, name, source_type, active, account_identifier, account_identifier_position")
         .eq("user_id", user_id)
         .execute().data or []
     )
