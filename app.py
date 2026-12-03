@@ -7781,12 +7781,24 @@ def fixed_reminders():
     reminder_through = today + timedelta(days=1)
     expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
-    sources = (
-        client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position")
-        .eq("user_id", user_id).eq("active", True)
-        .in_("source_type", ["savings", "cash"]).order("name").execute().data
+    all_sources = (
+        client.table("user_sources")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .eq("user_id", user_id).eq("active", True).order("name").execute().data or []
     )
-    accounts = [{"id": str(s["id"]), "name": s["name"], "account_identifier": s.get("account_identifier"), "account_identifier_position": s.get("account_identifier_position")} for s in sources]
+    name_counts = defaultdict(int)
+    for source in all_sources:
+        key = str(source.get("name") or "").strip().casefold()
+        if key:
+            name_counts[key] += 1
+    sources = [source for source in all_sources if source.get("source_type") in {"savings", "cash"}]
+    accounts = [{
+        "id": str(source["id"]),
+        "name": source["name"],
+        "account_identifier": source.get("account_identifier"),
+        "account_identifier_position": source.get("account_identifier_position"),
+        "name_is_duplicate": name_counts.get(str(source.get("name") or "").strip().casefold(), 0) > 1,
+    } for source in sources]
     items = []
     for item in expenses:
         if item.get("paid") or item["due_date"] > reminder_through:
