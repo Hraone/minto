@@ -8180,7 +8180,7 @@ def _apply_duplicate_account_labels(rows, client, user_id):
             stored = identifiers.get(str(source.get("id")))
             if stored and counts.get(str(source.get("name") or "").strip().casefold(), 0) > 1:
                 digits = str(source.get("account_identifier") or stored.get("account_identifier") or "").strip()
-                if re.fullmatch(r"\\d{4}", digits):
+                if re.fullmatch(r"\d{4}", digits):
                     position = source.get("account_identifier_position") or stored.get("account_identifier_position")
                     masked = digits + "••••" if position == "first" else "•••• " + digits
                     source["name"] = f'{source["name"]} · {masked}'
