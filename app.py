@@ -3440,7 +3440,7 @@ def download_transactions_csv():
     user_id = session["user_id"]
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type)",
+        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     if direction:
         rows = [row for row in rows if row.get("direction") == direction]
@@ -3493,7 +3493,7 @@ def download_report():
     stage_started = time.perf_counter()
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "*, user_sources(name, source_type)",
+        "*, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     app.logger.info("report_stage=current_period_transactions elapsed_ms=%.1f", (time.perf_counter() - stage_started) * 1000)
     if not rows:
@@ -3646,7 +3646,7 @@ def send_monthly_reports(max_sends=100):
                 continue
 
             rows = _fetch_transactions(
-                admin, user_id, month_from, month_to, "*, user_sources(name, source_type)"
+                admin, user_id, month_from, month_to, "*, user_sources(name, source_type, account_identifier, account_identifier_position)"
             )
             if not rows:
                 skipped += 1
@@ -4582,7 +4582,7 @@ def trip_action_error(exc, fallback):
 
 
 def get_active_sources(client):
-    return client.table("user_sources").select("id, name, source_type").eq("active", True).order("name").execute().data
+    return client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position").eq("active", True).order("name").execute().data
 
 
 def get_trip_payables(client, user_id):
@@ -7125,7 +7125,7 @@ def get_fixed_incomes_for_month(client, user_id, year=None, month=None):
     try:
         rows = (
             client.table("fixed_incomes")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .eq("active", True)
             .order("due_day")
@@ -7161,7 +7161,7 @@ def _get_fixed_expenses_for_month(client, user_id, year=None, month=None):
     month_start = date(year, month, 1)
     rows = (
         client.table("fixed_expenses")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
         .eq("active", True)
         .order("due_day")
@@ -7322,7 +7322,7 @@ def fixed_expenses():
     fixed_incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     all_sources = (
         client.table("user_sources")
-        .select("id, name, source_type")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
         .eq("user_id", user_id)
         .eq("active", True)
         .in_("source_type", ["savings", "cash", "credit_card"])
@@ -7782,11 +7782,11 @@ def fixed_reminders():
     expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     sources = (
-        client.table("user_sources").select("id, name, source_type")
+        client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position")
         .eq("user_id", user_id).eq("active", True)
         .in_("source_type", ["savings", "cash"]).order("name").execute().data
     )
-    accounts = [{"id": str(s["id"]), "name": s["name"]} for s in sources]
+    accounts = [{"id": str(s["id"]), "name": s["name"], "account_identifier": s.get("account_identifier"), "account_identifier_position": s.get("account_identifier_position")} for s in sources]
     items = []
     for item in expenses:
         if item.get("paid") or item["due_date"] > reminder_through:
@@ -8206,7 +8206,7 @@ def transactions():
         offset = (page - 1) * page_size
         result = (
             client.table("transactions")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .order("transaction_date", desc=True)
             .order("created_at", desc=True)
@@ -8367,7 +8367,7 @@ def dashboard():
 
     query = (
         client.table("transactions")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
     )
     start = get_period_start(period)
