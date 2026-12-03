@@ -3442,6 +3442,7 @@ def download_transactions_csv():
         client, user_id, d_from, d_to,
         "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(id, name, source_type, account_identifier, account_identifier_position)",
     )
+    rows = _apply_duplicate_account_labels(rows, client, user_id)
     if direction:
         rows = [row for row in rows if row.get("direction") == direction]
     if category:
@@ -3495,6 +3496,7 @@ def download_report():
         client, user_id, d_from, d_to,
         "*, user_sources(id, name, source_type, account_identifier, account_identifier_position)",
     )
+    rows = _apply_duplicate_account_labels(rows, client, user_id)
     app.logger.info("report_stage=current_period_transactions elapsed_ms=%.1f", (time.perf_counter() - stage_started) * 1000)
     if not rows:
         flash("No transactions between those dates.")
@@ -3648,6 +3650,7 @@ def send_monthly_reports(max_sends=100):
             rows = _fetch_transactions(
                 admin, user_id, month_from, month_to, "*, user_sources(id, name, source_type, account_identifier, account_identifier_position)"
             )
+            rows = _apply_duplicate_account_labels(rows, admin, user_id)
             if not rows:
                 skipped += 1
                 continue
