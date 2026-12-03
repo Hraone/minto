@@ -281,7 +281,7 @@
           {{ (x.category or 'other')|replace('_', ' ')|title }}
           {% if x.kind == 'investment' %} · Investment{% endif %}
           · due {{ x.due_date|nice_date }}
-          {% if x.user_sources %}· {{ x.user_sources.name }}{% endif %}
+          {% if x.user_sources %}· {{ account_label(x.user_sources) }}{% endif %}
         </p>
         {% if x.paid %}
         <span class="fx-status paid">Paid this month</span>
@@ -302,7 +302,7 @@
         <select name="source_id" aria-label="Pay from" required>
           <option value="" disabled {{ '' if x.source_id else 'selected' }}>Pay from</option>
           {% for s in pay_sources %}
-          <option value="{{ s.id }}" {{ 'selected' if x.source_id == s.id else '' }}>{{ s.name }}{% if s.source_type == 'credit_card' %} · Credit Card{% else %} · Bank/Cash{% endif %}</option>
+          <option value="{{ s.id }}" {{ 'selected' if x.source_id == s.id else '' }}>{{ account_label(s) }}{% if s.source_type == 'credit_card' %} · Credit Card{% else %} · Bank/Cash{% endif %}</option>
           {% endfor %}
         </select>
         <button type="submit" class="fx-btn">Mark Paid</button>
@@ -347,7 +347,7 @@
     <div class="fx-row">
       <div>
         <p class="fx-name">{{ x.name }}</p>
-        <p class="fx-meta">{% if x.is_salary %}Salary{% else %}Recurring income{% endif %} · due {{ x.due_date|nice_date }}{% if x.user_sources %} · arrives in {{ x.user_sources.name }}{% endif %}</p>
+        <p class="fx-meta">{% if x.is_salary %}Salary{% else %}Recurring income{% endif %} · due {{ x.due_date|nice_date }}{% if x.user_sources %} · arrives in {{ account_label(x.user_sources) }}{% endif %}</p>
         {% if x.paid %}
         <span class="fx-status paid">Received this month</span>
         {% elif x.due_date < today %}
@@ -365,7 +365,7 @@
         <select name="source_id" aria-label="Deposit into" required>
           <option value="" disabled {{ '' if x.source_id else 'selected' }}>Deposit into</option>
           {% for s in sources %}
-          <option value="{{ s.id }}" {{ 'selected' if x.source_id == s.id else '' }}>{{ s.name }}</option>
+          <option value="{{ s.id }}" {{ 'selected' if x.source_id == s.id else '' }}>{{ account_label(s) }}</option>
           {% endfor %}
         </select>
         <button type="submit" class="fx-btn">Confirm Received</button>
@@ -409,7 +409,7 @@
           <select id="fi-source" name="source_id" required>
             <option value="">Choose account</option>
             {% for s in pay_sources %}
-            <option value="{{ s.id }}">{{ s.name }}{% if s.source_type == 'credit_card' %} · Credit Card{% else %} · Bank/Cash{% endif %}</option>
+            <option value="{{ s.id }}">{{ account_label(s) }}{% if s.source_type == 'credit_card' %} · Credit Card{% else %} · Bank/Cash{% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -469,7 +469,7 @@
           <select id="fx-source" name="source_id">
             <option value="">Choose when paying</option>
             {% for s in sources %}
-            <option value="{{ s.id }}">{{ s.name }}</option>
+            <option value="{{ s.id }}">{{ account_label(s) }}</option>
             {% endfor %}
           </select>
         </div>
