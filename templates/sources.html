@@ -474,7 +474,7 @@
       <select id="default-expense-source" name="source_id">
         <option value="">Choose manually each time</option>
         {% for source in expense_accounts %}
-        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ account_display_name(source) }} · {{ source.source_type|replace('_',' ')|title }}{% if source.account_identifier %} · {{ 'First 4' if source.account_identifier_position == 'first' else 'Last 4' }}: {{ source.account_identifier }}{% endif %}</option>
+        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ account_display_name(source) }} · {{ source.source_type|replace('_',' ')|title }}</option>
         {% endfor %}
       </select>
       <button type="submit" class="profile-save" style="margin-top:12px;">Save account</button>
@@ -583,7 +583,7 @@
             <div class="source-icon">₹</div>
             <div>
               <div class="source-name">{{ account_display_name(s) }}</div>
-              <div class="source-type">cash{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
+              <div class="source-type">cash</div>
             </div>
           </div>
           <div class="source-figure">
@@ -633,7 +633,7 @@
             <div class="source-icon">₹</div>
             <div>
               <div class="source-name">{{ account_display_name(s) }}</div>
-              <div class="source-type">bank{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
+              <div class="source-type">bank</div>
             </div>
           </div>
           <div class="source-figure">
@@ -687,7 +687,7 @@
             <div class="source-icon">CC</div>
             <div>
               <div class="source-name">{{ account_display_name(s) }}</div>
-              <div class="source-type">card{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
+              <div class="source-type">card</div>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
