@@ -3118,7 +3118,7 @@
     (item.accounts || []).forEach(function (account) {
       var label = account.name;
       var identifier = String(account.account_identifier || '');
-      if (accountNameCounts[String(account.name || '').trim().toLowerCase()] > 1 && /^\\d{4}$/.test(identifier)) {
+      if (accountNameCounts[String(account.name || '').trim().toLowerCase()] > 1 && /^\d{4}$/.test(identifier)) {
         label += ' · ' + (account.account_identifier_position === 'first' ? identifier + '••••' : '•••• ' + identifier);
       }
       var option = make('option', '', label);
