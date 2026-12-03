@@ -474,7 +474,7 @@
       <select id="default-expense-source" name="source_id">
         <option value="">Choose manually each time</option>
         {% for source in expense_accounts %}
-        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ source.name }} · {{ source.source_type|replace('_',' ')|title }}{% if source.account_identifier %} · {{ 'First 4' if source.account_identifier_position == 'first' else 'Last 4' }}: {{ source.account_identifier }}{% endif %}</option>
+        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ account_display_name(source) }} · {{ source.source_type|replace('_',' ')|title }}{% if source.account_identifier %} · {{ 'First 4' if source.account_identifier_position == 'first' else 'Last 4' }}: {{ source.account_identifier }}{% endif %}</option>
         {% endfor %}
       </select>
       <button type="submit" class="profile-save" style="margin-top:12px;">Save account</button>
