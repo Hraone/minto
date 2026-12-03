@@ -4634,7 +4634,7 @@ def trip_action_error(exc, fallback):
 
 
 def get_active_sources(client):
-    return client.table("user_sources").select("id, name, source_type").eq("active", True).order("name").execute().data
+    return client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position").eq("active", True).order("name").execute().data
 
 
 def get_trip_payables(client, user_id):
