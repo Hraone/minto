@@ -8113,7 +8113,7 @@ def account_display_name(source):
         return ""
     name = str(source.get("name") or "")
     identifier = str(source.get("account_identifier") or "").strip()
-    if not identifier or not re.fullmatch(r"\\d{4}", identifier):
+    if not identifier or not re.fullmatch(r"\d{4}", identifier):
         return name
 
     # Resolve duplicates across all of this user's accounts, not just the
