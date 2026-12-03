@@ -7833,12 +7833,32 @@ def fixed_reminders():
     reminder_through = today + timedelta(days=1)
     expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
-    sources = (
-        client.table("user_sources").select("id, name, source_type")
-        .eq("user_id", user_id).eq("active", True)
-        .in_("source_type", ["savings", "cash"]).order("name").execute().data
+    all_account_rows = (
+        client.table("user_sources")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .eq("user_id", user_id)
+        .execute().data or []
     )
-    accounts = [{"id": str(s["id"]), "name": s["name"]} for s in sources]
+    account_name_counts = defaultdict(int)
+    for account in all_account_rows:
+        normalized_name = (account.get("name") or "").strip().casefold()
+        if normalized_name:
+            account_name_counts[normalized_name] += 1
+    duplicate_names = {name for name, count in account_name_counts.items() if count > 1}
+    sources = [
+        account for account in all_account_rows
+        if account.get("active") and account.get("source_type") in ("savings", "cash")
+    ]
+    sources.sort(key=lambda account: (account.get("name") or "").casefold())
+    accounts = []
+    for source in sources:
+        name = source.get("name") or ""
+        identifier = str(source.get("account_identifier") or "")
+        label = name
+        if name.strip().casefold() in duplicate_names and len(identifier) == 4 and identifier.isdigit():
+            masked = identifier + "••••" if source.get("account_identifier_position") == "first" else "••••" + identifier
+            label = f"{name} · {masked}"
+        accounts.append({"id": str(source["id"]), "name": name, "label": label})
     items = []
     for item in expenses:
         if item.get("paid") or item["due_date"] > reminder_through:
