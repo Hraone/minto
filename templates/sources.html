@@ -474,7 +474,7 @@
       <select id="default-expense-source" name="source_id">
         <option value="">Choose manually each time</option>
         {% for source in expense_accounts %}
-        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ source.name }} · {{ source.source_type|replace('_',' ')|title }}{% if source.account_identifier %} · {{ 'First 4' if source.account_identifier_position == 'first' else 'Last 4' }}: {{ source.account_identifier }}{% endif %}</option>
+        <option value="{{ source.id }}" {% if default_expense_source_id == source.id %}selected{% endif %}>{{ account_label(source) }} · {{ source.source_type|replace('_',' ')|title }}{% if source.account_identifier %} · {{ 'First 4' if source.account_identifier_position == 'first' else 'Last 4' }}: {{ source.account_identifier }}{% endif %}</option>
         {% endfor %}
       </select>
       <button type="submit" class="profile-save" style="margin-top:12px;">Save account</button>
@@ -582,7 +582,7 @@
           <div class="source-info">
             <div class="source-icon">₹</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_label(s) }}</div>
               <div class="source-type">cash{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
@@ -632,7 +632,7 @@
           <div class="source-info">
             <div class="source-icon">₹</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_label(s) }}</div>
               <div class="source-type">bank{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
@@ -686,7 +686,7 @@
           <div class="source-info">
             <div class="source-icon">CC</div>
             <div>
-              <div class="source-name">{{ s.name }}</div>
+              <div class="source-name">{{ account_label(s) }}</div>
               <div class="source-type">card{% if s.account_identifier %} · {{ (s.account_identifier ~ '••••') if s.account_identifier_position == 'first' else ('••••' ~ s.account_identifier) }}{% endif %}</div>
             </div>
           </div>
