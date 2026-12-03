@@ -2858,7 +2858,7 @@ def monthly_finance_audit():
 
     try:
         sources = client.table("user_sources").select(
-            "id,name,source_type,opening_balance,active"
+            "id,name,source_type,opening_balance,active,account_identifier,account_identifier_position"
         ).eq("user_id", user_id).eq("active", True).order("name").execute().data or []
         txns = client.table("transactions").select(
             "source_id,amount,direction,transaction_date,affects_source_balance"
@@ -7177,7 +7177,7 @@ def get_fixed_incomes_for_month(client, user_id, year=None, month=None):
     try:
         rows = (
             client.table("fixed_incomes")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .eq("active", True)
             .order("due_day")
