@@ -8112,31 +8112,42 @@ def account_display_name(source):
     if not source:
         return ""
     name = str(source.get("name") or "")
-    identifier = str(source.get("account_identifier") or "").strip()
-    if not identifier or not re.fullmatch(r"\d{4}", identifier):
-        return name
+    if not name:
+        return ""
 
     # Resolve duplicates across all of this user's accounts, not just the
     # current form's filtered list (e.g. savings vs. credit-card selectors).
-    cache_key = "_minto_account_name_counts"
-    counts = request.environ.get(cache_key)
-    if counts is None:
+    cache_key = "_minto_account_display_index"
+    index = request.environ.get(cache_key)
+    if index is None:
         counts = defaultdict(int)
+        by_id = {}
         try:
-            rows = get_user_client().table("user_sources").select("name").eq(
-                "user_id", session["user_id"]
-            ).execute().data or []
+            rows = get_user_client().table("user_sources").select(
+                "id,name,account_identifier,account_identifier_position"
+            ).eq("user_id", session["user_id"]).execute().data or []
             for row in rows:
                 key = str(row.get("name") or "").strip().casefold()
                 if key:
                     counts[key] += 1
+                by_id[str(row.get("id"))] = row
         except Exception:
             app.logger.exception("Could not load account-name duplicates for display")
-        request.environ[cache_key] = counts
+        index = {"counts": counts, "by_id": by_id}
+        request.environ[cache_key] = index
 
-    if counts.get(name.strip().casefold(), 0) < 2:
+    account = dict(source)
+    stored = index["by_id"].get(str(source.get("id"))) if source.get("id") is not None else None
+    if stored:
+        account.setdefault("account_identifier", stored.get("account_identifier"))
+        account.setdefault("account_identifier_position", stored.get("account_identifier_position"))
+    if index["counts"].get(name.strip().casefold(), 0) < 2:
         return name
-    masked = (identifier + "••••") if source.get("account_identifier_position") == "first" else ("•••• " + identifier)
+
+    identifier = str(account.get("account_identifier") or "").strip()
+    if not re.fullmatch(r"\d{4}", identifier):
+        return name
+    masked = (identifier + "••••") if account.get("account_identifier_position") == "first" else ("•••• " + identifier)
     return f"{name} · {masked}"
 
 
