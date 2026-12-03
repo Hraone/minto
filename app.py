@@ -445,6 +445,56 @@ def inject_template_globals():
             (time.perf_counter() - context_started) * 1000,
         )
 
+    # Load all of this user's account names for duplicate detection. This is
+    # intentionally limited to account-related screens and uses the complete
+    # account set (not the active/filtered options shown by an individual form).
+    duplicate_account_names = set()
+    account_label = lambda source: (source.get("name") or "") if isinstance(source, dict) else ""
+    account_related_path = (
+        request.path in {
+            "/", "/pay-cc-bill", "/profile/finance-audit", "/withdraw-cash",
+            "/bank-transfer", "/fixed-expenses", "/sources", "/transactions",
+            "/dashboard", "/reports",
+        }
+        or request.path.startswith("/trips/")
+    )
+    if session.get("user_id") and account_related_path:
+        try:
+            account_rows = (
+                get_user_client()
+                .table("user_sources")
+                .select("name,account_identifier,account_identifier_position")
+                .eq("user_id", session["user_id"])
+                .execute()
+                .data or []
+            )
+            account_name_counts = defaultdict(int)
+            for account_row in account_rows:
+                normalized_name = (account_row.get("name") or "").strip().casefold()
+                if normalized_name:
+                    account_name_counts[normalized_name] += 1
+            duplicate_account_names = {
+                name for name, count in account_name_counts.items() if count > 1
+            }
+
+            def account_label(source):
+                if not isinstance(source, dict):
+                    return ""
+                name = (source.get("name") or "").strip()
+                normalized_name = name.casefold()
+                identifier = str(source.get("account_identifier") or "").strip()
+                if normalized_name not in duplicate_account_names or len(identifier) != 4 or not identifier.isdigit():
+                    return name
+                masked_identifier = (
+                    identifier + "••••"
+                    if source.get("account_identifier_position") == "first"
+                    else "••••" + identifier
+                )
+                return f"{name} · {masked_identifier}"
+        except Exception:
+            # Account labels must never prevent the underlying page from loading.
+            app.logger.exception("Could not load duplicate account identifiers")
+
     return {
         "wrapped_default_month": (datetime.now(APP_TZ).date().replace(day=1) - timedelta(days=1)).strftime("%Y-%m"),
         "asset_version": "6",
@@ -456,6 +506,8 @@ def inject_template_globals():
         "nav_name": name,
         "is_admin_user": is_admin_user,
         "profile_avatar": profile_avatar,
+        "duplicate_account_names": duplicate_account_names,
+        "account_label": account_label,
         "supabase_url": SUPABASE_URL,
         "supabase_anon_key": SUPABASE_ANON_KEY,
     }
