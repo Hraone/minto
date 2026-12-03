@@ -8106,6 +8106,40 @@ def sources():
     return response
 
 
+@app.template_global("account_display_name")
+def account_display_name(source):
+    """Append a masked four-digit identifier only when account names collide."""
+    if not source:
+        return ""
+    name = str(source.get("name") or "")
+    identifier = str(source.get("account_identifier") or "").strip()
+    if not identifier or not re.fullmatch(r"\\d{4}", identifier):
+        return name
+
+    # Resolve duplicates across all of this user's accounts, not just the
+    # current form's filtered list (e.g. savings vs. credit-card selectors).
+    cache_key = "_minto_account_name_counts"
+    counts = request.environ.get(cache_key)
+    if counts is None:
+        counts = defaultdict(int)
+        try:
+            rows = get_user_client().table("user_sources").select("name").eq(
+                "user_id", session["user_id"]
+            ).execute().data or []
+            for row in rows:
+                key = str(row.get("name") or "").strip().casefold()
+                if key:
+                    counts[key] += 1
+        except Exception:
+            app.logger.exception("Could not load account-name duplicates for display")
+        request.environ[cache_key] = counts
+
+    if counts.get(name.strip().casefold(), 0) < 2:
+        return name
+    masked = (identifier + "••••") if source.get("account_identifier_position") == "first" else ("•••• " + identifier)
+    return f"{name} · {masked}"
+
+
 @app.template_filter("inr")
 def inr_filter(value):
     """12345.6 -> ₹12,345.60 (Indian digit grouping, sign in front)."""
