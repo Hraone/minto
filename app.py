@@ -3440,8 +3440,9 @@ def download_transactions_csv():
     user_id = session["user_id"]
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type)",
+        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(id, name, source_type, account_identifier, account_identifier_position)",
     )
+    rows = _apply_duplicate_account_labels(rows, client, user_id)
     if direction:
         rows = [row for row in rows if row.get("direction") == direction]
     if category:
@@ -3493,8 +3494,9 @@ def download_report():
     stage_started = time.perf_counter()
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "*, user_sources(name, source_type)",
+        "*, user_sources(id, name, source_type, account_identifier, account_identifier_position)",
     )
+    rows = _apply_duplicate_account_labels(rows, client, user_id)
     app.logger.info("report_stage=current_period_transactions elapsed_ms=%.1f", (time.perf_counter() - stage_started) * 1000)
     if not rows:
         flash("No transactions between those dates.")
@@ -3646,8 +3648,9 @@ def send_monthly_reports(max_sends=100):
                 continue
 
             rows = _fetch_transactions(
-                admin, user_id, month_from, month_to, "*, user_sources(name, source_type)"
+                admin, user_id, month_from, month_to, "*, user_sources(id, name, source_type, account_identifier, account_identifier_position)"
             )
+            rows = _apply_duplicate_account_labels(rows, admin, user_id)
             if not rows:
                 skipped += 1
                 continue
@@ -4582,7 +4585,7 @@ def trip_action_error(exc, fallback):
 
 
 def get_active_sources(client):
-    return client.table("user_sources").select("id, name, source_type").eq("active", True).order("name").execute().data
+    return client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position").eq("active", True).order("name").execute().data
 
 
 def get_trip_payables(client, user_id):
@@ -7125,7 +7128,7 @@ def get_fixed_incomes_for_month(client, user_id, year=None, month=None):
     try:
         rows = (
             client.table("fixed_incomes")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(id, name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .eq("active", True)
             .order("due_day")
@@ -7161,7 +7164,7 @@ def _get_fixed_expenses_for_month(client, user_id, year=None, month=None):
     month_start = date(year, month, 1)
     rows = (
         client.table("fixed_expenses")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(id, name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
         .eq("active", True)
         .order("due_day")
@@ -7322,7 +7325,7 @@ def fixed_expenses():
     fixed_incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     all_sources = (
         client.table("user_sources")
-        .select("id, name, source_type")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
         .eq("user_id", user_id)
         .eq("active", True)
         .in_("source_type", ["savings", "cash", "credit_card"])
@@ -7781,12 +7784,24 @@ def fixed_reminders():
     reminder_through = today + timedelta(days=1)
     expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
-    sources = (
-        client.table("user_sources").select("id, name, source_type")
-        .eq("user_id", user_id).eq("active", True)
-        .in_("source_type", ["savings", "cash"]).order("name").execute().data
+    all_sources = (
+        client.table("user_sources")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .eq("user_id", user_id).eq("active", True).order("name").execute().data or []
     )
-    accounts = [{"id": str(s["id"]), "name": s["name"]} for s in sources]
+    name_counts = defaultdict(int)
+    for source in all_sources:
+        key = str(source.get("name") or "").strip().casefold()
+        if key:
+            name_counts[key] += 1
+    sources = [source for source in all_sources if source.get("source_type") in {"savings", "cash"}]
+    accounts = [{
+        "id": str(source["id"]),
+        "name": source["name"],
+        "account_identifier": source.get("account_identifier"),
+        "account_identifier_position": source.get("account_identifier_position"),
+        "name_is_duplicate": name_counts.get(str(source.get("name") or "").strip().casefold(), 0) > 1,
+    } for source in sources]
     items = []
     for item in expenses:
         if item.get("paid") or item["due_date"] > reminder_through:
@@ -8106,6 +8121,89 @@ def sources():
     return response
 
 
+@app.template_global("account_display_name")
+def account_display_name(source):
+    """Append a masked four-digit identifier only when account names collide."""
+    if not source:
+        return ""
+    name = str(source.get("name") or "")
+    if not name:
+        return ""
+
+    # Resolve duplicates across all of this user's accounts, not just the
+    # current form's filtered list (e.g. savings vs. credit-card selectors).
+    cache_key = "_minto_account_display_index"
+    index = request.environ.get(cache_key)
+    if index is None:
+        counts = defaultdict(int)
+        by_id = {}
+        try:
+            rows = get_user_client().table("user_sources").select(
+                "id,name,account_identifier,account_identifier_position"
+            ).eq("user_id", session["user_id"]).execute().data or []
+            for row in rows:
+                key = str(row.get("name") or "").strip().casefold()
+                if key:
+                    counts[key] += 1
+                by_id[str(row.get("id"))] = row
+        except Exception:
+            app.logger.exception("Could not load account-name duplicates for display")
+        index = {"counts": counts, "by_id": by_id}
+        request.environ[cache_key] = index
+
+    account = dict(source)
+    stored = index["by_id"].get(str(source.get("id"))) if source.get("id") is not None else None
+    if stored:
+        account.setdefault("account_identifier", stored.get("account_identifier"))
+        account.setdefault("account_identifier_position", stored.get("account_identifier_position"))
+    if index["counts"].get(name.strip().casefold(), 0) < 2:
+        return name
+
+    identifier = str(account.get("account_identifier") or "").strip()
+    if not re.fullmatch(r"\d{4}", identifier):
+        return name
+    masked = (identifier + "••••") if account.get("account_identifier_position") == "first" else ("•••• " + identifier)
+    return f"{name} · {masked}"
+
+
+def _apply_duplicate_account_labels(rows, client, user_id):
+    """Decorate transaction relations for exported and emailed reports."""
+    try:
+        accounts = (
+            client.table("user_sources")
+            .select("id,name,account_identifier,account_identifier_position")
+            .eq("user_id", user_id)
+            .execute()
+            .data or []
+        )
+    except Exception:
+        app.logger.exception("Could not load account labels for report output")
+        return rows
+
+    counts = defaultdict(int)
+    for account in accounts:
+        key = str(account.get("name") or "").strip().casefold()
+        if key:
+            counts[key] += 1
+    identifiers = {str(account.get("id")): account for account in accounts}
+    decorated = []
+    for row in rows:
+        item = dict(row)
+        source = item.get("user_sources")
+        if isinstance(source, dict) and source.get("name"):
+            source = dict(source)
+            stored = identifiers.get(str(source.get("id")))
+            if stored and counts.get(str(source.get("name") or "").strip().casefold(), 0) > 1:
+                digits = str(source.get("account_identifier") or stored.get("account_identifier") or "").strip()
+                if re.fullmatch(r"\d{4}", digits):
+                    position = source.get("account_identifier_position") or stored.get("account_identifier_position")
+                    masked = digits + "••••" if position == "first" else "•••• " + digits
+                    source["name"] = f'{source["name"]} · {masked}'
+            item["user_sources"] = source
+        decorated.append(item)
+    return decorated
+
+
 @app.template_filter("inr")
 def inr_filter(value):
     """12345.6 -> ₹12,345.60 (Indian digit grouping, sign in front)."""
@@ -8172,7 +8270,7 @@ def transactions():
         offset = (page - 1) * page_size
         result = (
             client.table("transactions")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(id, name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .order("transaction_date", desc=True)
             .order("created_at", desc=True)
@@ -8333,7 +8431,7 @@ def dashboard():
 
     query = (
         client.table("transactions")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(id, name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
     )
     start = get_period_start(period)

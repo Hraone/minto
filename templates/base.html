@@ -3111,7 +3111,12 @@
     placeholder.selected = true;
     select.appendChild(placeholder);
     (item.accounts || []).forEach(function (account) {
-      var option = make('option', '', account.name);
+      var label = account.name;
+      var identifier = String(account.account_identifier || '');
+      if (account.name_is_duplicate && /^\d{4}$/.test(identifier)) {
+        label += ' · ' + (account.account_identifier_position === 'first' ? identifier + '••••' : '•••• ' + identifier);
+      }
+      var option = make('option', '', label);
       option.value = account.id;
       if (String(item.source_id || '') === String(account.id)) option.selected = true;
       select.appendChild(option);

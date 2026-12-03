@@ -178,7 +178,7 @@
           {% for s in bank_sources %}
           <label class="chip">
             <input type="radio" name="from_source_id" value="{{ s.id }}" {{ 'checked' if form and form.get('from_source_id') == s.id|string else '' }} required>
-            {{ s.name }}
+            {{ account_display_name(s) }}
           </label>
           {% endfor %}
         </div>
@@ -190,7 +190,7 @@
           {% for s in cash_sources %}
           <label class="chip">
             <input type="radio" name="to_source_id" value="{{ s.id }}" {{ 'checked' if form and form.get('to_source_id') == s.id|string else '' }} required>
-            {{ s.name }}
+            {{ account_display_name(s) }}
           </label>
           {% endfor %}
         </div>
