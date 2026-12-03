@@ -3492,7 +3492,7 @@ def download_transactions_csv():
     user_id = session["user_id"]
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type)",
+        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     if direction:
         rows = [row for row in rows if row.get("direction") == direction]
@@ -3545,7 +3545,7 @@ def download_report():
     stage_started = time.perf_counter()
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "*, user_sources(name, source_type)",
+        "*, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     app.logger.info("report_stage=current_period_transactions elapsed_ms=%.1f", (time.perf_counter() - stage_started) * 1000)
     if not rows:
@@ -3698,7 +3698,7 @@ def send_monthly_reports(max_sends=100):
                 continue
 
             rows = _fetch_transactions(
-                admin, user_id, month_from, month_to, "*, user_sources(name, source_type)"
+                admin, user_id, month_from, month_to, "*, user_sources(name, source_type, account_identifier, account_identifier_position)"
             )
             if not rows:
                 skipped += 1
@@ -7213,7 +7213,7 @@ def _get_fixed_expenses_for_month(client, user_id, year=None, month=None):
     month_start = date(year, month, 1)
     rows = (
         client.table("fixed_expenses")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
         .eq("active", True)
         .order("due_day")
@@ -8224,7 +8224,7 @@ def transactions():
         offset = (page - 1) * page_size
         result = (
             client.table("transactions")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .order("transaction_date", desc=True)
             .order("created_at", desc=True)
@@ -8385,7 +8385,7 @@ def dashboard():
 
     query = (
         client.table("transactions")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
     )
     start = get_period_start(period)
