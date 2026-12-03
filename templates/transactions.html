@@ -78,7 +78,7 @@
               {% endif %}
             </td>
             <td><span class="transactions-tag">{{ 'Lending' if t.category == 'lending' else (t.expense_category or t.category or 'Other')|replace('_', ' ')|title }}</span></td>
-            <td>{{ t.user_sources.name if t.user_sources and t.user_sources.name else '—' }}</td>
+            <td>{{ account_label(t.user_sources) if t.user_sources else '—' }}</td>
             <td>{{ 'Income' if t.direction == 'in' else 'Expense' }}</td>
             <td class="transactions-amount tnum {{ 'in' if t.direction == 'in' else 'out' }}">{{ '+' if t.direction == 'in' else '−' }}{{ (t.amount or 0)|inr }}</td>
           </tr>

@@ -3111,7 +3111,7 @@
     placeholder.selected = true;
     select.appendChild(placeholder);
     (item.accounts || []).forEach(function (account) {
-      var option = make('option', '', account.name);
+      var option = make('option', '', account.label || account.name);
       option.value = account.id;
       if (String(item.source_id || '') === String(account.id)) option.selected = true;
       select.appendChild(option);

@@ -1907,7 +1907,7 @@ document.addEventListener("DOMContentLoaded", function () {
         {% for account in safe_spend_minimum_accounts %}
         <div class="safe-spend-minimum-row">
           <div>
-            <strong>{{ account.name }}</strong>
+            <strong>{{ account_label(account) }}</strong>
             <small>Balance {{ account.balance|inr }} · Minimum {{ account.minimum_balance|inr }}</small>
           </div>
           <strong class="tnum">{{ account.shortfall|inr }} needed</strong>
@@ -2140,7 +2140,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <div class="txn-desc" title="{{ t.description or t.expense_category or t.category }}">{{ t.description or t.expense_category or t.category }}</div>
           <div class="txn-meta">
             {{ t.transaction_date|nice_date }} · {{ 'Lent' if t.category == 'lending' else t.category }}
-            {% if t.user_sources %} · {{ t.user_sources.name }}{% endif %}
+            {% if t.user_sources %} · {{ account_label(t.user_sources) }}{% endif %}
           </div>
         </div>
         <div class="txn-amount tnum {{ t.direction }}">

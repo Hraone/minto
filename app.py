@@ -445,6 +445,56 @@ def inject_template_globals():
             (time.perf_counter() - context_started) * 1000,
         )
 
+    # Load all of this user's account names for duplicate detection. This is
+    # intentionally limited to account-related screens and uses the complete
+    # account set (not the active/filtered options shown by an individual form).
+    duplicate_account_names = set()
+    account_label = lambda source: (source.get("name") or "") if isinstance(source, dict) else ""
+    account_related_path = (
+        request.path in {
+            "/", "/pay-cc-bill", "/profile/finance-audit", "/withdraw-cash",
+            "/bank-transfer", "/fixed-expenses", "/sources", "/transactions",
+            "/dashboard", "/reports",
+        }
+        or request.path.startswith("/trips/")
+    )
+    if session.get("user_id") and account_related_path:
+        try:
+            account_rows = (
+                get_user_client()
+                .table("user_sources")
+                .select("name,account_identifier,account_identifier_position")
+                .eq("user_id", session["user_id"])
+                .execute()
+                .data or []
+            )
+            account_name_counts = defaultdict(int)
+            for account_row in account_rows:
+                normalized_name = (account_row.get("name") or "").strip().casefold()
+                if normalized_name:
+                    account_name_counts[normalized_name] += 1
+            duplicate_account_names = {
+                name for name, count in account_name_counts.items() if count > 1
+            }
+
+            def account_label(source):
+                if not isinstance(source, dict):
+                    return ""
+                name = (source.get("name") or "").strip()
+                normalized_name = name.casefold()
+                identifier = str(source.get("account_identifier") or "").strip()
+                if normalized_name not in duplicate_account_names or len(identifier) != 4 or not identifier.isdigit():
+                    return name
+                masked_identifier = (
+                    identifier + "••••"
+                    if source.get("account_identifier_position") == "first"
+                    else "••••" + identifier
+                )
+                return f"{name} · {masked_identifier}"
+        except Exception:
+            # Account labels must never prevent the underlying page from loading.
+            app.logger.exception("Could not load duplicate account identifiers")
+
     return {
         "wrapped_default_month": (datetime.now(APP_TZ).date().replace(day=1) - timedelta(days=1)).strftime("%Y-%m"),
         "asset_version": "6",
@@ -456,6 +506,8 @@ def inject_template_globals():
         "nav_name": name,
         "is_admin_user": is_admin_user,
         "profile_avatar": profile_avatar,
+        "duplicate_account_names": duplicate_account_names,
+        "account_label": account_label,
         "supabase_url": SUPABASE_URL,
         "supabase_anon_key": SUPABASE_ANON_KEY,
     }
@@ -2069,7 +2121,7 @@ def profile():
     try:
         expense_accounts = (
             client.table("user_sources")
-            .select("id,name,source_type")
+            .select("id,name,source_type,account_identifier,account_identifier_position")
             .eq("active", True)
             .order("name")
             .execute()
@@ -2806,7 +2858,7 @@ def monthly_finance_audit():
 
     try:
         sources = client.table("user_sources").select(
-            "id,name,source_type,opening_balance,active"
+            "id,name,source_type,opening_balance,active,account_identifier,account_identifier_position"
         ).eq("user_id", user_id).eq("active", True).order("name").execute().data or []
         txns = client.table("transactions").select(
             "source_id,amount,direction,transaction_date,affects_source_balance"
@@ -3440,7 +3492,7 @@ def download_transactions_csv():
     user_id = session["user_id"]
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type)",
+        "id, transaction_date, direction, category, expense_category, investment_category, amount, currency, description, raw_text, source_id, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     if direction:
         rows = [row for row in rows if row.get("direction") == direction]
@@ -3493,7 +3545,7 @@ def download_report():
     stage_started = time.perf_counter()
     rows = _fetch_transactions(
         client, user_id, d_from, d_to,
-        "*, user_sources(name, source_type)",
+        "*, user_sources(name, source_type, account_identifier, account_identifier_position)",
     )
     app.logger.info("report_stage=current_period_transactions elapsed_ms=%.1f", (time.perf_counter() - stage_started) * 1000)
     if not rows:
@@ -3646,7 +3698,7 @@ def send_monthly_reports(max_sends=100):
                 continue
 
             rows = _fetch_transactions(
-                admin, user_id, month_from, month_to, "*, user_sources(name, source_type)"
+                admin, user_id, month_from, month_to, "*, user_sources(name, source_type, account_identifier, account_identifier_position)"
             )
             if not rows:
                 skipped += 1
@@ -4582,7 +4634,7 @@ def trip_action_error(exc, fallback):
 
 
 def get_active_sources(client):
-    return client.table("user_sources").select("id, name, source_type").eq("active", True).order("name").execute().data
+    return client.table("user_sources").select("id, name, source_type, account_identifier, account_identifier_position").eq("active", True).order("name").execute().data
 
 
 def get_trip_payables(client, user_id):
@@ -7125,7 +7177,7 @@ def get_fixed_incomes_for_month(client, user_id, year=None, month=None):
     try:
         rows = (
             client.table("fixed_incomes")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .eq("active", True)
             .order("due_day")
@@ -7161,7 +7213,7 @@ def _get_fixed_expenses_for_month(client, user_id, year=None, month=None):
     month_start = date(year, month, 1)
     rows = (
         client.table("fixed_expenses")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
         .eq("active", True)
         .order("due_day")
@@ -7322,7 +7374,7 @@ def fixed_expenses():
     fixed_incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
     all_sources = (
         client.table("user_sources")
-        .select("id, name, source_type")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
         .eq("user_id", user_id)
         .eq("active", True)
         .in_("source_type", ["savings", "cash", "credit_card"])
@@ -7781,12 +7833,32 @@ def fixed_reminders():
     reminder_through = today + timedelta(days=1)
     expenses = get_fixed_expenses_for_month(client, user_id, today.year, today.month)
     incomes = get_fixed_incomes_for_month(client, user_id, today.year, today.month)
-    sources = (
-        client.table("user_sources").select("id, name, source_type")
-        .eq("user_id", user_id).eq("active", True)
-        .in_("source_type", ["savings", "cash"]).order("name").execute().data
+    all_account_rows = (
+        client.table("user_sources")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .eq("user_id", user_id)
+        .execute().data or []
     )
-    accounts = [{"id": str(s["id"]), "name": s["name"]} for s in sources]
+    account_name_counts = defaultdict(int)
+    for account in all_account_rows:
+        normalized_name = (account.get("name") or "").strip().casefold()
+        if normalized_name:
+            account_name_counts[normalized_name] += 1
+    duplicate_names = {name for name, count in account_name_counts.items() if count > 1}
+    sources = [
+        account for account in all_account_rows
+        if account.get("active") and account.get("source_type") in ("savings", "cash")
+    ]
+    sources.sort(key=lambda account: (account.get("name") or "").casefold())
+    accounts = []
+    for source in sources:
+        name = source.get("name") or ""
+        identifier = str(source.get("account_identifier") or "")
+        label = name
+        if name.strip().casefold() in duplicate_names and len(identifier) == 4 and identifier.isdigit():
+            masked = identifier + "••••" if source.get("account_identifier_position") == "first" else "••••" + identifier
+            label = f"{name} · {masked}"
+        accounts.append({"id": str(source["id"]), "name": name, "label": label})
     items = []
     for item in expenses:
         if item.get("paid") or item["due_date"] > reminder_through:
@@ -8172,7 +8244,7 @@ def transactions():
         offset = (page - 1) * page_size
         result = (
             client.table("transactions")
-            .select("*, user_sources(name, source_type)")
+            .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
             .eq("user_id", user_id)
             .order("transaction_date", desc=True)
             .order("created_at", desc=True)
@@ -8333,7 +8405,7 @@ def dashboard():
 
     query = (
         client.table("transactions")
-        .select("*, user_sources(name, source_type)")
+        .select("*, user_sources(name, source_type, account_identifier, account_identifier_position)")
         .eq("user_id", user_id)
     )
     start = get_period_start(period)
