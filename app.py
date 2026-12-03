@@ -7845,10 +7845,19 @@ def fixed_reminders():
         if normalized_name:
             account_name_counts[normalized_name] += 1
     duplicate_names = {name for name, count in account_name_counts.items() if count > 1}
-    sources = [
-        account for account in all_account_rows
-        if account.get("active") and account.get("source_type") in ("savings", "cash")
-    ]
+    # Query eligible destinations in the same way as the fixed-expenses page.
+    # Keep filtering in Supabase so the reminder does not depend on a client-side
+    # interpretation of the active flag.
+    sources = (
+        client.table("user_sources")
+        .select("id, name, source_type, account_identifier, account_identifier_position")
+        .eq("user_id", user_id)
+        .eq("active", True)
+        .in_("source_type", ["savings", "cash"])
+        .order("name")
+        .execute()
+        .data or []
+    )
     sources.sort(key=lambda account: (account.get("name") or "").casefold())
     accounts = []
     for source in sources:
