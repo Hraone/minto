@@ -8201,14 +8201,24 @@ def sources():
         else:
             limit = parse_money(request.form.get("credit_limit"))
             outstanding = parse_money(request.form.get("outstanding"), allow_zero=True, default=0.0)
+            billed_amount_raw = (request.form.get("initial_billed_amount") or "").strip()
+            statement_date_raw = (request.form.get("initial_statement_date") or "").strip()
+            initial_billed_amount = (
+                parse_money(billed_amount_raw, allow_zero=True) if billed_amount_raw else None
+            )
             try:
+                initial_statement_date = date.fromisoformat(statement_date_raw) if statement_date_raw else None
                 statement_day = int(request.form.get("statement_day", "").strip()) if request.form.get("statement_day", "").strip() else None
                 payment_due_days = int(request.form.get("payment_due_days", "").strip()) if request.form.get("payment_due_days", "").strip() else None
             except ValueError:
+                initial_statement_date = None
                 statement_day, payment_due_days = None, None
             bad = (
                 outstanding is None
                 or (request.form.get("credit_limit") and limit is None)
+                or (billed_amount_raw and initial_billed_amount is None)
+                or (bool(billed_amount_raw) != bool(statement_date_raw))
+                or (statement_date_raw and initial_statement_date is None)
                 or (statement_day is not None and not 1 <= statement_day <= 31)
                 or (payment_due_days is not None and not 0 <= payment_due_days <= 60)
             )
@@ -8218,11 +8228,22 @@ def sources():
             row["payment_due_days"] = payment_due_days
             row["billing_cycle_enabled"] = bool(statement_day is not None)
         if bad:
-            flash("Check the amounts. They must be plain numbers, zero or more.")
+            flash("Check the amounts and dates. Enter both the billed amount and statement date, or leave both blank.")
             return redirect(url_for("sources"))
         try:
-            client.table("user_sources").insert(row).execute()
+            inserted = client.table("user_sources").insert(row).execute().data or []
+            if source_type == "credit_card" and initial_billed_amount is not None:
+                if not inserted or not inserted[0].get("id"):
+                    raise RuntimeError("The new credit-card account ID was not returned.")
+                client.table("credit_card_statements").insert({
+                    "user_id": user_id,
+                    "source_id": inserted[0]["id"],
+                    "statement_date": initial_statement_date.isoformat(),
+                    "billed_amount": initial_billed_amount,
+                    "paid_amount": 0,
+                }).execute()
         except Exception as e:
+            app.logger.exception("Could not add account and its initial statement")
             if "duplicate key" in str(e).lower():
                 flash("An account with this name and identifier already exists.")
             else:
