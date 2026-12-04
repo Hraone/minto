@@ -38,7 +38,14 @@ drop policy if exists credit_card_statements_update_own on public.credit_card_st
 create policy credit_card_statements_update_own
     on public.credit_card_statements for update
     using (auth.uid() = user_id)
-    with check (auth.uid() = user_id);
+    with check (
+        auth.uid() = user_id
+        and exists (
+            select 1 from public.user_sources s
+            where s.id = source_id and s.user_id = auth.uid()
+              and s.source_type = 'credit_card'
+        )
+    );
 
 drop policy if exists credit_card_statements_delete_own on public.credit_card_statements;
 create policy credit_card_statements_delete_own
