@@ -547,6 +547,20 @@
         <input type="number" min="0" step="0.01" id="outstanding" name="outstanding" placeholder="0.00">
 
         <div class="cc-cycle-form" style="border-top:0; padding-top:4px;">
+          <p>Enter the latest statement details now, if the card already has a billed amount.</p>
+          <div class="cc-cycle-grid">
+            <div>
+              <label for="initial_statement_date">Statement date</label>
+              <input type="date" id="initial_statement_date" name="initial_statement_date">
+            </div>
+            <div>
+              <label for="initial_billed_amount">Billed amount</label>
+              <input type="number" min="0" step="0.01" id="initial_billed_amount" name="initial_billed_amount" placeholder="0.00">
+            </div>
+          </div>
+        </div>
+
+        <div class="cc-cycle-form" style="border-top:0; padding-top:4px;">
           <p>Set the statement day so Minto can forecast the next bill from transactions in the current cycle.</p>
           <div class="cc-cycle-grid">
             <div>
