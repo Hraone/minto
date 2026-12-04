@@ -8103,6 +8103,15 @@ def save_credit_card_statement(source_id):
         if not owned:
             flash("That credit card wasn't found.")
             return redirect(url_for("sources"))
+        existing_statement = client.table("credit_card_statements").select(
+            "id,paid_amount"
+        ).eq("user_id", user_id).eq("source_id", source_id).eq(
+            "statement_date", statement_date.isoformat()
+        ).limit(1).execute().data or []
+        already_paid = float(existing_statement[0].get("paid_amount") or 0) if existing_statement else 0.0
+        if billed_amount < already_paid:
+            flash("Billed amount cannot be lower than the amount already paid against this statement.")
+            return redirect(url_for("sources"))
         client.table("credit_card_statements").upsert({
             "user_id": user_id,
             "source_id": source_id,
