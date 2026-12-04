@@ -245,8 +245,13 @@
         <div class="chip-group">
           {% for s in cc_sources %}
           <label class="chip">
-            <input type="radio" name="to_source_id" value="{{ s.id }}" {{ 'checked' if form and form.get('to_source_id') == s.id|string else '' }} required>
+            <input type="radio" name="to_source_id" value="{{ s.id }}"
+                   data-billed-remaining="{{ '%.2f'|format(s.billed_remaining or 0) }}"
+                   {{ 'checked' if form and form.get('to_source_id') == s.id|string else '' }} required>
             {{ account_label(s) }}
+            {% if s.billed_remaining and s.billed_remaining > 0 %}
+            <small style="display:block;color:var(--muted-2);font-size:10px;">Bill remaining {{ s.billed_remaining|inr }}</small>
+            {% endif %}
           </label>
           {% endfor %}
         </div>
@@ -335,12 +340,29 @@
 </div>
 
 <script>
+function updateBilledAmountPrefill() {
+  const selected = document.querySelector('input[name="to_source_id"]:checked');
+  const amount = document.getElementById("amount");
+  const paymentType = document.querySelector('input[name="payment_type"]:checked');
+  if (!selected || !amount || (paymentType && paymentType.value !== "regular")) return;
+  const billedRemaining = Number(selected.dataset.billedRemaining || 0);
+  if (billedRemaining > 0) amount.value = billedRemaining.toFixed(2);
+}
 function toggleLoanNote() {
   const selected = document.querySelector('input[name="payment_type"]:checked');
   const note = document.getElementById("loan-payment-note");
   if (note) note.hidden = !selected || selected.value !== "loan";
 }
-document.addEventListener("DOMContentLoaded", toggleLoanNote);
+document.addEventListener("DOMContentLoaded", function () {
+  toggleLoanNote();
+  document.querySelectorAll('input[name="to_source_id"]').forEach(function (radio) {
+    radio.addEventListener("change", updateBilledAmountPrefill);
+  });
+  document.querySelectorAll('input[name="payment_type"]').forEach(function (radio) {
+    radio.addEventListener("change", updateBilledAmountPrefill);
+  });
+  updateBilledAmountPrefill();
+});
 </script>
 
 {% endblock %}

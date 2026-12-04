@@ -4233,6 +4233,23 @@ def pay_cc_bill():
     savings_sources = [s for s in sources if s["source_type"] in ("savings", "cash")]
     cc_sources = [s for s in sources if s["source_type"] == "credit_card"]
     cc_loans = get_active_cc_loans(client, user_id)
+    latest_statements = {}
+    try:
+        statement_rows = client.table("credit_card_statements").select(
+            "id,source_id,statement_date,billed_amount,paid_amount"
+        ).eq("user_id", user_id).order("statement_date", desc=True).execute().data or []
+        for statement in statement_rows:
+            latest_statements.setdefault(statement["source_id"], statement)
+    except Exception:
+        app.logger.info("Credit-card statement history is not available for payment prefill.")
+
+    for card in cc_sources:
+        statement = latest_statements.get(card["id"])
+        card["billed_remaining"] = max(
+            round(float(statement.get("billed_amount") or 0) - float(statement.get("paid_amount") or 0), 2),
+            0.0,
+        ) if statement else 0.0
+        card["billed_statement_date"] = statement.get("statement_date") if statement else None
 
     # First card payment asks whether it is for spending before Minto started.
     ask_previous_bill = not load_credit_card_setup_completed(client, user_id)
@@ -4283,6 +4300,7 @@ def pay_cc_bill():
                 return render_form()
 
         is_previous_card_bill = ask_previous_bill and previous_card_bill == "yes"
+        selected_statement = latest_statements.get(int(to_source_id)) if payment_type == "regular" else None
         transfer_group = str(uuid.uuid4())
         description = notes or ("CC loan / EMI payment" if payment_type == "loan" else "Credit card bill payment")
 
@@ -4347,6 +4365,17 @@ def pay_cc_bill():
 
             flash("Couldn't record the payment. Please try again.")
             return render_form()
+
+        if selected_statement and amount > 0:
+            try:
+                old_paid = float(selected_statement.get("paid_amount") or 0)
+                billed_total = float(selected_statement.get("billed_amount") or 0)
+                new_paid = min(round(old_paid + amount, 2), billed_total)
+                client.table("credit_card_statements").update({
+                    "paid_amount": new_paid,
+                }).eq("id", selected_statement["id"]).eq("user_id", user_id).execute()
+            except Exception:
+                app.logger.exception("Card payment was recorded but billed statement balance could not be updated")
 
         if ask_previous_bill:
             save_credit_card_setup_completed(client, user_id)
@@ -8055,6 +8084,47 @@ def update_card_cycle(source_id):
     return redirect(url_for("sources"))
 
 
+@app.route("/sources/<int:source_id>/statement", methods=["POST"])
+@login_required
+def save_credit_card_statement(source_id):
+    client = get_user_client()
+    user_id = session["user_id"]
+    statement_date = parse_iso_date(request.form.get("statement_date"))
+    billed_amount = parse_money(request.form.get("billed_amount"), allow_zero=True)
+    if statement_date is None or billed_amount is None:
+        flash("Enter a valid statement date and billed amount.")
+        return redirect(url_for("sources"))
+    try:
+        owned = client.table("user_sources").select("id").eq(
+            "id", source_id
+        ).eq("user_id", user_id).eq("source_type", "credit_card").eq(
+            "active", True
+        ).limit(1).execute().data or []
+        if not owned:
+            flash("That credit card wasn't found.")
+            return redirect(url_for("sources"))
+        existing_statement = client.table("credit_card_statements").select(
+            "id,paid_amount"
+        ).eq("user_id", user_id).eq("source_id", source_id).eq(
+            "statement_date", statement_date.isoformat()
+        ).limit(1).execute().data or []
+        already_paid = float(existing_statement[0].get("paid_amount") or 0) if existing_statement else 0.0
+        if billed_amount < already_paid:
+            flash("Billed amount cannot be lower than the amount already paid against this statement.")
+            return redirect(url_for("sources"))
+        client.table("credit_card_statements").upsert({
+            "user_id": user_id,
+            "source_id": source_id,
+            "statement_date": statement_date.isoformat(),
+            "billed_amount": billed_amount,
+        }, on_conflict="source_id,statement_date").execute()
+        flash("Credit-card statement saved.")
+    except Exception:
+        app.logger.exception("Could not save credit-card statement for source %s", source_id)
+        flash("Couldn't save the billed amount. Apply the Credit Card Statements SQL migration and try again.")
+    return redirect(url_for("sources"))
+
+
 @app.route("/sources/<int:source_id>/identifier", methods=["POST"])
 @login_required
 def update_source_identifier(source_id):
@@ -8167,6 +8237,21 @@ def sources():
     cash = [s for s in savings if s["source_type"] == "cash"]
     savings = [s for s in savings if s["source_type"] == "savings"]
     log_sources_stage("account_list_processing", stage_started)
+
+    stage_started = time.perf_counter()
+    try:
+        statement_rows = client.table("credit_card_statements").select(
+            "id,source_id,statement_date,billed_amount,paid_amount"
+        ).eq("user_id", user_id).order("statement_date", desc=True).execute().data or []
+        latest_statements = {}
+        for statement in statement_rows:
+            latest_statements.setdefault(statement["source_id"], statement)
+        for card in credit_cards:
+            card["latest_statement"] = latest_statements.get(card["id"])
+    except Exception:
+        app.logger.info("Credit-card statement history is not available yet; apply its SQL migration.")
+        for card in credit_cards:
+            card["latest_statement"] = None
 
     stage_started = time.perf_counter()
     cc_loans = get_active_cc_loans(client, user_id)
