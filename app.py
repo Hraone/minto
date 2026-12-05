@@ -8163,7 +8163,7 @@ def update_source_upi(source_id):
             get_user_client().table("user_sources")
             .update({"upi_id": upi_id or None})
             .eq("id", source_id).eq("user_id", session["user_id"])
-            .eq("source_type", "savings").execute()
+            .eq("source_type", "savings").select("id").execute()
         )
         if not result.data:
             flash("Bank account not found.")
