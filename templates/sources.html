@@ -529,6 +529,8 @@
 
         <label for="minimum_balance">Minimum balance required <span style="font-weight:400; color:var(--muted-2);">(optional)</span></label>
         <input type="number" min="0" step="0.01" id="minimum_balance" name="minimum_balance" placeholder="0.00">
+        <label for="new-account-upi">UPI ID <span style="font-weight:400;color:var(--muted-2);">(optional)</span></label>
+        <input type="text" id="new-account-upi" name="upi_id" maxlength="100" autocomplete="off" placeholder="name@bank">
       </div>
 
       <div id="cash-fields" class="conditional-field">
@@ -669,6 +671,16 @@
                 <label class="chip"><input type="radio" name="account_identifier_position" value="last" {% if s.account_identifier_position != 'first' %}checked{% endif %}>Last 4</label>
               </div>
               <small style="color:var(--muted-2);">Leave blank to remove it. Don’t enter the full account number.</small>
+            </div>
+            <button type="submit" class="cc-cycle-save">Save</button>
+          </form>
+        </details>
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer;color:var(--muted);font-size:12px;">UPI ID · {{ s.upi_id or 'Not set' }}</summary>
+          <form method="post" action="{{ url_for('update_source_upi', source_id=s.id) }}" style="display:flex;gap:8px;align-items:end;margin-top:8px;">
+            <div style="flex:1;">
+              <label for="account-upi-{{ s.id }}" style="display:block;margin-bottom:4px;font-size:11px;">Account UPI ID</label>
+              <input type="text" id="account-upi-{{ s.id }}" name="upi_id" value="{{ s.upi_id or '' }}" maxlength="100" autocomplete="off" placeholder="name@bank" style="width:100%;box-sizing:border-box;min-height:38px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);">
             </div>
             <button type="submit" class="cc-cycle-save">Save</button>
           </form>
