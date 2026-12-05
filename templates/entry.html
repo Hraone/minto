@@ -112,6 +112,20 @@
     margin-top: 0;
   }
 
+  .notes-field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .notes-clear-button {
+    width: auto;
+    margin: 0;
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
   /* Empty source */
 
   .empty-source {
@@ -541,14 +555,17 @@
       </span>
     </label>
 
-    <input
-      type="text"
-      id="notes"
-      name="notes"
-      class="notes-input"
-      placeholder="Expense · Food · ₹250 · HDFC Bank"
-    >
-    <p class="generated-note-hint">Suggested automatically from your transaction details. You can edit it.</p>
+    <div class="notes-field-row">
+      <input
+        type="text"
+        id="notes"
+        name="notes"
+        class="notes-input"
+        placeholder="Add a custom note"
+      >
+      <button type="button" class="button-secondary notes-clear-button" id="clear-notes">Clear</button>
+    </div>
+    <p class="generated-note-hint">Suggested automatically from your transaction details. Select Clear to remove it and enter your own note.</p>
 
   </div>
 
@@ -690,6 +707,13 @@ function setupCompactEntryForm() {
   if (notes) notes.addEventListener("input", function () {
     notesManuallyEdited = true;
     notes.dataset.generated = "false";
+  });
+  document.getElementById("clear-notes")?.addEventListener("click", function () {
+    if (!notes) return;
+    notes.value = "";
+    notesManuallyEdited = true;
+    notes.dataset.generated = "false";
+    notes.focus();
   });
   document.querySelectorAll('input[name="category"], input[name="direction"], input[name="expense_category"], input[name="investment_category"], input[name="source_id"], #amount')
     .forEach(input => input.addEventListener("change", () => { updateAccountVisibility(); updateSuggestedNote(); }));
