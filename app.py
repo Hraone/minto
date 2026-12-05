@@ -8142,7 +8142,6 @@ def update_source_identifier(source_id):
         client.table("user_sources").update({
             "account_identifier": identifier or None,
             "account_identifier_position": identifier_position,
-            "upi_id": upi_id or None,
         }).eq("id", source_id).eq("user_id", user_id).execute()
         flash("Account identifier updated.")
     except Exception:
@@ -8217,6 +8216,7 @@ def sources():
             "source_type": source_type,
             "account_identifier": identifier or None,
             "account_identifier_position": identifier_position,
+            "upi_id": upi_id or None,
         }
         bad = False
         if source_type == "savings":
