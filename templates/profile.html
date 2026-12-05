@@ -1992,6 +1992,28 @@
     </div>
   </div>
 
+  <section class="profile-card" aria-label="Bank account UPI IDs">
+    <div class="profile-section-heading">
+      <h2>Bank account UPI IDs</h2>
+      <p>Manage the UPI ID linked to each bank account. These are separate from your personal profile UPI ID.</p>
+    </div>
+    {% set bank_accounts = expense_accounts|selectattr('source_type', 'equalto', 'savings')|list %}
+    {% if bank_accounts %}
+      {% for account in bank_accounts %}
+      <form method="post" action="{{ url_for('update_source_upi', source_id=account.id) }}" style="display:flex;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--border);">
+        <input type="hidden" name="return_to" value="profile">
+        <div style="flex:1;min-width:0;">
+          <label for="profile-account-upi-{{ account.id }}">{{ account.name }}</label>
+          <input id="profile-account-upi-{{ account.id }}" name="upi_id" type="text" value="{{ account.upi_id or '' }}" maxlength="100" autocomplete="off" placeholder="name@bank">
+        </div>
+        <button type="submit" class="profile-save" style="margin:0;min-height:42px;">Save</button>
+      </form>
+      {% endfor %}
+    {% else %}
+      <p style="color:var(--muted);font-size:13px;">Add a bank account to manage its UPI ID here.</p>
+    {% endif %}
+  </section>
+
   <section class="profile-card profile-preferences-compact" aria-label="Preferences">
       <div class="profile-section-heading"><h2>Preferences</h2><p>Personalize how Minto looks and feels.</p></div>
       <div class="profile-setting-row">

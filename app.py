@@ -2121,7 +2121,7 @@ def profile():
     try:
         expense_accounts = (
             client.table("user_sources")
-            .select("id,name,source_type,account_identifier,account_identifier_position")
+            .select("id,name,source_type,account_identifier,account_identifier_position,upi_id")
             .eq("active", True)
             .order("name")
             .execute()
@@ -8150,6 +8150,31 @@ def update_source_identifier(source_id):
     return redirect(url_for("sources"))
 
 
+@app.route("/sources/<int:source_id>/upi", methods=["POST"])
+@login_required
+def update_source_upi(source_id):
+    upi_id = (request.form.get("upi_id") or "").strip().lower()
+    return_to = "profile" if request.form.get("return_to") == "profile" else "sources"
+    if upi_id and not re.fullmatch(r"[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}", upi_id):
+        flash("Enter a valid UPI ID or leave it blank.")
+        return redirect(url_for(return_to))
+    try:
+        result = (
+            get_user_client().table("user_sources")
+            .update({"upi_id": upi_id or None})
+            .eq("id", source_id).eq("user_id", session["user_id"])
+            .eq("source_type", "savings").select("id").execute()
+        )
+        if not result.data:
+            flash("Bank account not found.")
+        else:
+            flash("Account UPI ID updated." if upi_id else "Account UPI ID cleared.")
+    except Exception:
+        app.logger.exception("Could not update UPI ID for account %s", source_id)
+        flash("Couldn't save the UPI ID. Apply the account UPI migration and try again.")
+    return redirect(url_for(return_to))
+
+
 @app.route("/sources", methods=["GET", "POST"])
 @login_required
 def sources():
@@ -8174,6 +8199,10 @@ def sources():
 
         identifier = (request.form.get("account_identifier") or "").strip()
         identifier_position = request.form.get("account_identifier_position", "last")
+        upi_id = (request.form.get("upi_id") or "").strip().lower()
+        if upi_id and not re.fullmatch(r"[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}", upi_id):
+            flash("Enter a valid UPI ID or leave it blank.")
+            return redirect(url_for("sources"))
         if identifier and not re.fullmatch(r"\d{4}", identifier):
             flash("Enter exactly four digits, or leave the identifier blank.")
             return redirect(url_for("sources"))
@@ -8187,6 +8216,7 @@ def sources():
             "source_type": source_type,
             "account_identifier": identifier or None,
             "account_identifier_position": identifier_position,
+            "upi_id": upi_id or None,
         }
         bad = False
         if source_type == "savings":
@@ -8286,7 +8316,7 @@ def sources():
         credit_cards=credit_cards,
         cc_loans=cc_loans,
         today=datetime.now(APP_TZ).date().isoformat(),
-        expense_accounts=client.table("user_sources").select("id,name,source_type,account_identifier,account_identifier_position").eq("user_id", user_id).eq("active", True).in_("source_type", ["savings", "cash"]).order("name").execute().data,
+        expense_accounts=client.table("user_sources").select("id,name,source_type,account_identifier,account_identifier_position,upi_id").eq("user_id", user_id).eq("active", True).in_("source_type", ["savings", "cash"]).order("name").execute().data,
         default_expense_source_id=(client.table("profiles").select("default_expense_source_id").eq("id", user_id).limit(1).execute().data or [{}])[0].get("default_expense_source_id"),
     )
     log_sources_stage("template_render", stage_started)
