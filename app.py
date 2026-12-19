@@ -5982,9 +5982,12 @@ def trip_detail(trip_id):
         if not upi_id:
             continue
         suggestion["upi_id"] = upi_id
+        # Dynamic UPI payment intents require a transaction reference (tr).
+        # Use a short unique reference for each generated settlement intent.
         upi_params = urlencode({
             "pa": upi_id,
             "pn": suggestion["to"],
+            "tr": uuid.uuid4().hex,
             "am": f'{suggestion["amount"]:.2f}',
             "cu": "INR",
             "tn": "Minto trip settlement",
